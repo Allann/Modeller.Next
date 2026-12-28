@@ -6,7 +6,8 @@ engine supports and produces a materially deeper output tree than
 `domain-project/`, which makes it useful for realistic generation testing:
 
 - **context** (once): solution, csproj, `Program.cs`, global usings,
-  `appsettings.json`, and the `IEndpointModule` marker interface that
+  `appsettings.json`, `Properties/launchSettings.json` (the API listens on
+  `http://localhost:5000`), and the `IEndpointModule` marker interface that
   `Program.cs` discovers via reflection at startup — no per-entity wiring is
   hand-written, so the project-level templates stay entity-agnostic.
 - **entity** (per Entity): a record with a synthetic `Id`, an
