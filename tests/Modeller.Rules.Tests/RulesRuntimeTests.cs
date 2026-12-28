@@ -102,8 +102,9 @@ public sealed class RulesRuntimeTests
         var decision = document["definitions"]!.AsArray().Single(item => item!["kind"]!.GetValue<string>() == "Decision")!;
         var rows = decision["table"]!["rows"]!.AsArray();
         rows[2]!["conditions"] = rows[0]!["conditions"]!.DeepClone();
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(document);
-        var package = ContextPackageSystem.Load(bytes).Package!;
+        var package = ContextPackageSystem.Compile(JsonSerializer.SerializeToUtf8Bytes(document)).Package!;
+        var bytes = ContextPackageSystem.Persist(package).Document;
+        package = ContextPackageSystem.Load(bytes).Package!;
         var snapshot = ContextPackageSystem.Resolve([bytes], new ContextPackageIdentity(package.AuthoredRevision.Id.ToString(), package.AuthoredRevision.ContextVersion), TestContext.Current.CancellationToken).Snapshot!;
 
         var binding = RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);

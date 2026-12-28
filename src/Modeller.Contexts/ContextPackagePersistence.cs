@@ -105,7 +105,7 @@ public static partial class ContextPackageSystem
         {
             return ContextPackageMigrationResult.Failure("package.migration.cancelled", "Migration was cancelled.");
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (IsMalformedDocument(exception))
         {
             return ContextPackageMigrationResult.Failure("package.migration.failed", exception.Message);
         }

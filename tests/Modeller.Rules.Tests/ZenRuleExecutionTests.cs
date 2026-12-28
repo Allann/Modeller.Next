@@ -83,7 +83,7 @@ public sealed class ZenRuleExecutionTests
     [InlineData("false", "false")]
     public async Task An_engine_failure_gives_a_failed_result_and_no_conclusion(string isTrue, string isFalse)
     {
-        var plan = Bind(LoadChildCare(), _ => ExpressionJdm(isTrue, isFalse));
+        var plan = Bind(LoadChildCare(), ExpressionJdm(isTrue, isFalse));
 
         var result = await plan.EvaluateAsync(Request(true, true), TestContext.Current.CancellationToken);
 
@@ -95,7 +95,7 @@ public sealed class ZenRuleExecutionTests
     [Fact]
     public async Task Cancellation_during_a_zen_call_publishes_no_result()
     {
-        var plan = Bind(LoadChildCare(), _ => SlowJdm);
+        var plan = Bind(LoadChildCare(), SlowJdm);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         var evaluation = plan.EvaluateAsync(Request(true, true), cancellation.Token);
@@ -118,16 +118,6 @@ public sealed class ZenRuleExecutionTests
             item.First.Enrolment == false || item.First.Evidence == false ? false
                 : item.First.Enrolment == true && item.First.Evidence == true ? true : null,
             item.Second));
-    }
-
-    [Fact]
-    public void The_same_rule_always_compiles_to_the_same_document()
-    {
-        var rule = LoadChildCare().Package.AuthoredRevision.Definitions.OfType<RuleDefinition>().Single();
-
-        var documents = Enumerable.Range(0, 3).Select(_ => RuleJdmCompiler.Compile(rule)).Distinct();
-
-        Assert.Single(documents);
     }
 
     [Fact]
@@ -176,11 +166,13 @@ public sealed class ZenRuleExecutionTests
         return new EvaluationRequest("application-test", SemanticId.Parse(RuleId), facts, [], TraceLevel.Full, DisclosurePolicy.Public);
     }
 
-    private static RuntimePlan Bind((FederationSnapshot Snapshot, LoadedContextPackage Package) source, Func<RuleDefinition, string>? compileRule = null)
+    private static RuntimePlan Bind((FederationSnapshot Snapshot, LoadedContextPackage Package) source, string? storedJdm = null)
     {
+        var package = storedJdm is null
+            ? source.Package
+            : source.Package with { CompiledRules = source.Package.CompiledRules.SetItem(SemanticId.Parse(RuleId), storedJdm) };
         var binding = RulesRuntime.Bind(
-            source.Snapshot, [source.Package], FunctionCatalogue.Empty, RuntimeLimits.Default,
-            JdmCompilers.Default with { Rule = compileRule ?? RuleJdmCompiler.Compile }, TestContext.Current.CancellationToken);
+            source.Snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.Empty(binding.Diagnostics);
         return binding.Plan!;
     }
@@ -189,7 +181,8 @@ public sealed class ZenRuleExecutionTests
     {
         var document = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs.context-package.v1.json")))!;
         changeExpression?.Invoke(document["definitions"]!.AsArray().Single(item => item!["kind"]!.GetValue<string>() == "Rule")!["expression"]!);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(document);
+        var compiled = ContextPackageSystem.Compile(JsonSerializer.SerializeToUtf8Bytes(document)).Package!;
+        var bytes = ContextPackageSystem.Persist(compiled).Document;
         var package = ContextPackageSystem.Load(bytes).Package!;
         var identity = new ContextPackageIdentity(package.AuthoredRevision.Id.ToString(), package.AuthoredRevision.ContextVersion);
         return (ContextPackageSystem.Resolve([bytes], identity).Snapshot!, package);

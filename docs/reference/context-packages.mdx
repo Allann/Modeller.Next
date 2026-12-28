@@ -18,6 +18,9 @@ ContextPackageLoadResult ContextPackageSystem.Load(ReadOnlyMemory<byte> document
 ContextPackageLoadResult ContextPackageSystem.Load(
     IEnumerable<ContextPackageDocument> documents)
 
+ContextPackageLoadResult ContextPackageSystem.Compile(
+    ReadOnlyMemory<byte> document)
+
 FederationResolutionResult ContextPackageSystem.Resolve(
     IEnumerable<ReadOnlyMemory<byte>> documents,
     ContextPackageIdentity root,
@@ -52,8 +55,8 @@ A [package digest](/docs/concepts/ubiquitous-language#package-digest) identifies
 the exact UTF-8 package bytes supplied or persisted. A
 [semantic digest](/docs/concepts/ubiquitous-language#semantic-digest) identifies
 normalized meaning. Property order, definition order, whitespace, layout,
-source provenance, persistence schema, context version, and Import compatibility
-ranges do not affect semantic digest. Language versions, stable identities,
+source provenance, persistence schema, compiled rules, context version, and
+Import compatibility ranges do not affect semantic digest. Language versions, stable identities,
 definitions, imported stable IDs and kinds, and Exports do. Package and context
 versions remain exact provenance in the Federation Snapshot lock.
 
@@ -61,6 +64,46 @@ versions remain exact provenance in the Federation Snapshot lock.
 and provenance companions from semantic persistence while retaining the
 [schema version](/docs/concepts/ubiquitous-language#schema-version) needed by a
 loader.
+
+## Compiled rules
+
+A package of schema `1.1` contains the JSON Decision Model (JDM) document of each
+Rule and Decision. The [rules runtime](/docs/reference/rules-runtime) executes
+these documents and does not compile rules itself.
+
+```json
+"executable": {
+  "format": "jdm",
+  "compiler": "modeller-jdm/1",
+  "engine": "zen/2.1.9",
+  "documents": { "<rule or decision ID>": { "nodes": [], "edges": [] } }
+}
+```
+
+`Compile` makes this section from the definitions in the package, and replaces a
+section that is already there. The parser uses it for each package that it makes.
+The same definitions always give the same bytes. A package without Rules and
+Decisions has no `executable` section.
+
+Conclusions, finding codes, and Fact references stay in the definitions. A JDM
+document contains only the conditions, Fact names made from Fact IDs, and
+decision-row IDs.
+
+The definitions are the source, and JDM is derived from them. Thus `Load`
+compiles the definitions again and compares the result:
+
+| Package | Result |
+| --- | --- |
+| JDM is not the same as the compiled definitions, or contains any other node, such as a JavaScript function node | `package.executable.mismatch` |
+| Schema `1.1` with Rules but no `executable` section | `package.executable.required` |
+| Another format, compiler, or engine version | `package.executable.unsupported`; run `Compile` again |
+| Schema `1.0` with an `executable` section | `package.executable.unsupported` |
+| Schema `1.0` | Loads for modelling and generation, but the runtime does not bind its Rules |
+
+The package digest includes the JDM and its versions. The semantic digest does
+not, because a new compiler or engine version does not change the meaning of a
+rule. A [federation snapshot](/docs/concepts/ubiquitous-language#federation-snapshot)
+locks both digests, so it identifies the exact JDM that a runtime plan executes.
 
 ## Resolution and failure
 
@@ -83,6 +126,10 @@ final package, verifies that semantic digest and stable IDs are unchanged, and
 returns a report containing every step. A missing, ambiguous, cancelled, or
 meaning-changing chain returns diagnostics and no publishable document; the
 caller’s original bytes are never changed.
+
+`ContextPackageSystem.CompiledRulesMigration` is the migration from schema `1.0`
+to `1.1`. It adds the compiled rules and keeps the semantic digest. The caller
+must request it, because loaders never migrate a package silently.
 
 Changing Child Care meaning is a model migration and a new
 [context version](/docs/concepts/ubiquitous-language#context-version), not a

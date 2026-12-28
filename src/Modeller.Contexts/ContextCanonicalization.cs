@@ -82,7 +82,7 @@ public static partial class ContextPackageSystem
     private static bool IsExcluded(string propertyName, string? containerName, bool semantic) =>
         propertyName is "layout" or "layoutState" or "provenance" or "sourceProvenance" or
             "packageDigest" or "semanticDigest" || semantic &&
-            (propertyName is "schemaVersion" or "versionRange" ||
+            (propertyName is "schemaVersion" or "versionRange" or ExecutableProperty ||
              containerName == "context" && propertyName == "version");
 
     private static string Digest(ReadOnlySpan<byte> value) =>

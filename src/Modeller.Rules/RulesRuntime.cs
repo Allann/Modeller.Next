@@ -14,17 +14,7 @@ public static class RulesRuntime
         IEnumerable<LoadedContextPackage> packages,
         FunctionCatalogue functions,
         RuntimeLimits limits,
-        CancellationToken cancellationToken = default) =>
-        Bind(snapshot, packages, functions, limits, JdmCompilers.Default, cancellationToken);
-
-    // Tests use their own compilers to make Zen fail or run slowly, which a compiled definition cannot do.
-    internal static RuntimeBindingResult Bind(
-        FederationSnapshot snapshot,
-        IEnumerable<LoadedContextPackage> packages,
-        FunctionCatalogue functions,
-        RuntimeLimits limits,
-        JdmCompilers compilers,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(packages);
@@ -47,6 +37,10 @@ public static class RulesRuntime
         var decisions = supplied.SelectMany(package => package.AuthoredRevision.Definitions.OfType<DecisionDefinition>())
             .OrderBy(decision => decision.Id.ToString(), StringComparer.Ordinal)
             .ToImmutableDictionary(decision => decision.Id);
+        foreach (var package in supplied)
+        {
+            RequireCompiledRules(package, diagnostics);
+        }
         foreach (var rule in rules.Values.Where(rule => rule.Expression is null))
         {
             diagnostics.Add(new RuntimeDiagnostic(
@@ -81,11 +75,31 @@ public static class RulesRuntime
         return ordered.Length > 0
             ? new RuntimeBindingResult(null, ordered)
             : new RuntimeBindingResult(new RuntimePlan(
-                snapshot,
-                rules.Values.Select(rule => KeyValuePair.Create<SemanticId, IBoundTarget>(rule.Id, new BoundRule(rule, compilers.Rule(rule))))
-                    .Concat(decisions.Values.Select(decision => KeyValuePair.Create<SemanticId, IBoundTarget>(decision.Id, new BoundDecision(decision, compilers.Decision(decision)))))
-                    .ToImmutableDictionary(),
-                functions, limits), []);
+                snapshot, supplied.SelectMany(BindTargets).ToImmutableDictionary(), functions, limits), []);
+    }
+
+    private static void RequireCompiledRules(LoadedContextPackage package, ImmutableArray<RuntimeDiagnostic>.Builder diagnostics)
+    {
+        foreach (var definition in package.AuthoredRevision.Definitions
+            .Where(item => item is RuleDefinition or DecisionDefinition && !package.CompiledRules.ContainsKey(item.Id)))
+        {
+            diagnostics.Add(new RuntimeDiagnostic(
+                "runtime.binding.compiled-rule-required",
+                RuntimeDiagnosticStage.Binding,
+                $"The package has schema '{package.SchemaVersion}' and no compiled form of this definition. Migrate the package to schema '{ContextPackageSystem.CurrentSchemaVersion}'.",
+                definition.Id.ToString()));
+        }
+    }
+
+    private static IEnumerable<KeyValuePair<SemanticId, IBoundTarget>> BindTargets(LoadedContextPackage package)
+    {
+        foreach (var definition in package.AuthoredRevision.Definitions)
+        {
+            if (definition is RuleDefinition rule)
+                yield return new(rule.Id, new BoundRule(rule, package.CompiledRules[rule.Id]));
+            else if (definition is DecisionDefinition decision)
+                yield return new(decision.Id, new BoundDecision(decision, package.CompiledRules[decision.Id]));
+        }
     }
 
     // The size check comes first, because the other checks compare each row with all the others.
@@ -183,12 +197,6 @@ public static class RulesRuntime
     private static int ExpressionSize(RuleExpression expression) => expression is AndExpression group
         ? 1 + group.Operands.Sum(ExpressionSize)
         : 1;
-}
-
-/// <summary>The functions that change a definition to the JDM document that Zen runs.</summary>
-internal sealed record JdmCompilers(Func<RuleDefinition, string> Rule, Func<DecisionDefinition, string> Decision)
-{
-    public static JdmCompilers Default { get; } = new(RuleJdmCompiler.Compile, DecisionJdmCompiler.Compile);
 }
 
 public sealed class RuntimePlan

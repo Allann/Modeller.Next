@@ -57,6 +57,14 @@ public static partial class ContextPackageSystem
                         $"Semantic identity '{duplicateDefinition.Key}' is defined by multiple package fragments.")]);
             }
 
+            // Each fragment contains the compiled form of its own rules only.
+            var inconsistency = roots.Select(root => JsonSerializer.SerializeToElement(root))
+                .Select(CheckCompiledRules).FirstOrDefault(diagnostic => diagnostic is not null);
+            if (inconsistency is not null)
+            {
+                return new ContextPackageLoadResult(null, [inconsistency]);
+            }
+
             var combined = first.DeepClone().AsObject();
             combined["imports"] = MergeArrays(roots, "imports", ImportKey);
             combined["exports"] = MergeArrays(roots, "exports", node => node!.GetValue<string>());
@@ -65,6 +73,10 @@ public static partial class ContextPackageSystem
             combined.Remove("layoutState");
             combined.Remove("provenance");
             combined.Remove("sourceProvenance");
+            if (combined["schemaVersion"]!.GetValue<string>() == CurrentSchemaVersion)
+            {
+                SetCompiledRules(combined);
+            }
 
             var result = Load(JsonSerializer.SerializeToUtf8Bytes(combined));
             if (!result.IsSuccess)
@@ -89,6 +101,10 @@ public static partial class ContextPackageSystem
             return new ContextPackageLoadResult(
                 null,
                 [new ContextDiagnostic("package.document.invalid", "A package fragment is not valid JSON.")]);
+        }
+        catch (Exception exception) when (IsMalformedDocument(exception))
+        {
+            return new ContextPackageLoadResult(null, [new ContextDiagnostic("package.document.invalid", exception.Message)]);
         }
     }
 
@@ -126,7 +142,7 @@ public static partial class ContextPackageSystem
             }
 
             var schemaVersion = root.GetProperty("schemaVersion").GetString()!;
-            if (!string.Equals(schemaVersion, "1.0", StringComparison.Ordinal))
+            if (schemaVersion is not (UncompiledSchemaVersion or CurrentSchemaVersion))
             {
                 return new ContextPackageLoadResult(
                     null,
@@ -159,6 +175,11 @@ public static partial class ContextPackageSystem
                 revision = addition.Revision;
             }
 
+            if (CheckCompiledRules(root) is { } inconsistency)
+            {
+                return new ContextPackageLoadResult(null, [inconsistency]);
+            }
+
             var canonicalDocument = Canonicalize(root, semantic: false);
             var semanticDigest = Digest(Canonicalize(root));
             if (root.TryGetProperty("semanticDigest", out var declaredSemanticDigest) &&
@@ -180,18 +201,23 @@ public static partial class ContextPackageSystem
                 semanticDigest,
                 Digest(document.Span))
             {
-                CanonicalDocument = canonicalDocument
+                CanonicalDocument = canonicalDocument,
+                CompiledRules = ReadCompiledRules(root)
             };
 
             return new ContextPackageLoadResult(package, []);
         }
-        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or ArgumentException)
+        catch (Exception exception) when (IsMalformedDocument(exception))
         {
             return new ContextPackageLoadResult(
                 null,
                 [new ContextDiagnostic("package.document.invalid", exception.Message)]);
         }
     }
+
+    /// <summary>The exceptions that JSON decode and the semantic types give for a document that is not a package.</summary>
+    private static bool IsMalformedDocument(Exception exception) =>
+        exception is JsonException or KeyNotFoundException or ArgumentException or FormatException or InvalidOperationException;
 
     private static string FragmentIdentity(JsonObject root)
     {

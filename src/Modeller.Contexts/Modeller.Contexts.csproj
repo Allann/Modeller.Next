@@ -4,6 +4,11 @@
     <RootNamespace>Modeller.Contexts</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Modeller.Rules" />
+    <InternalsVisibleTo Include="Modeller.Contexts.Tests" />
+    <InternalsVisibleTo Include="Modeller.Rules.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Modeller.Model/Modeller.Model.csproj" />
   </ItemGroup>
 </Project>

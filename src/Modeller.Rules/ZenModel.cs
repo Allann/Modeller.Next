@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GoRules.ZenEngine;
+using Modeller.Contexts;
 using Modeller.Model;
 
 namespace Modeller.Rules;
