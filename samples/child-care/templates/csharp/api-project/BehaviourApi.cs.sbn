@@ -2,14 +2,14 @@ namespace {{ csharp_namespace }}.Features.{{ definition.entity_name }}Feature;
 
 using {{ csharp_namespace }}.Rules;
 
-public sealed record {{ definition.name }}Request({{ definition.stage_type }} CurrentStage, {{ definition.facts_type }} Facts);
+{{ if definition.transitions.size > 0 }}public sealed record {{ definition.name }}Request({{ definition.stage_type }} CurrentStage, {{ definition.facts_type }} Facts);
 
-public sealed class {{ definition.name }}Api : IEndpointModule
+{{ end }}public sealed class {{ definition.name }}Api : IEndpointModule
 {
     public void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/behaviours/{{ definition.name | string.downcase }}", ({{ definition.name }}Request request) =>
-            Results.Ok(new { stage = {{ definition.name }}.Apply(request.CurrentStage, request.Facts) }))
+{{ for t in definition.transitions }}        endpoints.MapPost("/api/behaviours/{{ definition.name | string.downcase }}/{{ t.name | string.downcase }}", ({{ definition.name }}Request request) =>
+            Results.Ok(new { stage = {{ definition.name }}.{{ t.name }}(request.CurrentStage, request.Facts) }))
             .WithTags("Behaviours");
-    }
+{{ end }}    }
 }

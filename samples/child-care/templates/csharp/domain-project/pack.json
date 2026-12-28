@@ -13,7 +13,7 @@
     { "id": "entity", "path": "Entity.cs.sbn", "digest": "sha256:b36c7171d109f8163b4f41bf5e7aead63c7e70b27f56710ae20f7ae184982803" },
     { "id": "enumeration", "path": "Enumeration.cs.sbn", "digest": "sha256:da121a0ad1daada82766d7f6e5564a1f586370769b39bdb5fd74190e2f1c547e" },
     { "id": "rule", "path": "Rule.cs.sbn", "digest": "sha256:ce40a83420c470d5b6c1ee599ce10a92470836692c8f5007d0dbd001e4353595" },
-    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:37b6809fa620d1073d9e40afcd5e4a32a4e88519b9a36892c8429216247dc846" }
+    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:7d677a3c3feca94f7880228b47133a490b57ee25da254533ae035bd4bf1e517a" }
   ],
   "outputs": [
     { "id": "solution", "scope": "context", "templateId": "solution", "logicalPath": "{projectName}.slnx", "owner": "csharp-domain-project" },

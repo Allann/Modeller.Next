@@ -34,7 +34,7 @@ public sealed class PythonApiPackConformanceTests
         Assert.Contains("active_enrolment_exists: bool", rule, StringComparison.Ordinal);
 
         var behaviour = result.Files.Single(item => item.Key.EndsWith("behaviours/submit_accs_determination_application.py", StringComparison.Ordinal)).Value;
-        Assert.Contains("def submit_accs_determination_application(", behaviour, StringComparison.Ordinal);
+        Assert.Contains("def submit_application(", behaviour, StringComparison.Ordinal);
     }
 
     [Fact]

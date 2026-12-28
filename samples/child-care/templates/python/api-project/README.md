@@ -17,9 +17,11 @@ Python instead of C#.
 - **enumeration** (per Enumeration): an `IntEnum`.
 - **rule** (per Rule): a facts `BaseModel` and an evaluator function, plus a
   router evaluating the rule over posted facts at `/api/rules/{rule}`.
-- **behaviour** (per Behaviour): a lifecycle-stage `IntEnum` and a transition
-  function, plus a router applying the transition at
-  `/api/behaviours/{behaviour}`.
+- **behaviour** (per Behaviour): a lifecycle-stage `IntEnum` and one function
+  for each transition, plus a router with one endpoint for each transition at
+  `/api/behaviours/{behaviour}/{transition}`. The caller selects the
+  transition. If the current stage is not the source stage or the guard is
+  false, the stage does not change.
 
 ## Layout and naming
 

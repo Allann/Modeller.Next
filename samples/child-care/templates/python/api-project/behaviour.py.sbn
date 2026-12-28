@@ -7,9 +7,10 @@ from enum import IntEnum
 
 class {{ definition.stage_type }}(IntEnum):
 {{ for stage in definition.stages }}    {{ stage.name }} = {{ for.index + 1 }}
-{{ end }}
+{{ end }}{{ for t in definition.transitions }}
 
-def {{ definition.function_name }}(current: {{ definition.stage_type }}, facts: {{ definition.facts_type }}) -> {{ definition.stage_type }}:
-{{ for t in definition.transitions }}    if current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.has_guard }} and {{ t.guard }}{{ end }}:
+def {{ t.function_name }}(current: {{ definition.stage_type }}, facts: {{ definition.facts_type }}) -> {{ definition.stage_type }}:
+    if current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.has_guard }} and {{ t.guard }}{{ end }}:
         return {{ definition.stage_type }}.{{ t.target_stage }}
-{{ end }}    return current
+    return current
+{{ end }}

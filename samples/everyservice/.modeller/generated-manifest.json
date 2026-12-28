@@ -7,63 +7,63 @@
     },
     "EveryService/Behaviours/CompleteJob.cs": {
       "artifactId": "behaviour:complete-job",
-      "contentDigest": "sha256:b40eec58628388a83f7d596e51d6629df6e5a0f4d5d4fb8a2c2efa8b678786d2"
+      "contentDigest": "sha256:86a1407f322fe740c46afe5648e52647dd8c87a24180de2d539113771e465887"
     },
     "EveryService/Behaviours/GrantProfessionalVerification.cs": {
       "artifactId": "behaviour:grant-professional-verification",
-      "contentDigest": "sha256:7efced4a7b44bd1c8f907abe42327ef1fea9d85d3e636deab3b1500e3fc49940"
+      "contentDigest": "sha256:4dd84d3fb12caf410702ecd7f843d3226aa809e1a8de95fe4ffefe7e48fa89a8"
     },
     "EveryService/Behaviours/ManageCommunityFeedAndPrivacy.cs": {
       "artifactId": "behaviour:manage-community-feed-and-privacy",
-      "contentDigest": "sha256:52956cf62ac5fb2b28b282e0deb8c031206370fbb42f689279fc89fe3289329e"
+      "contentDigest": "sha256:8aeed731098ea4b617d211d546c54b91548721f453ad3a0fa103a79830999de3"
     },
     "EveryService/Behaviours/ManageCommunityInvitation.cs": {
       "artifactId": "behaviour:manage-community-invitation",
-      "contentDigest": "sha256:f8d39fec895fccc7863647877883b471f5e8db99bfdb7dd07e4a5c105a71cbf9"
+      "contentDigest": "sha256:b0aed8166e0114d1127f1e63fd57f99d49d80a4210c3dfe61d02a38fa32045d5"
     },
     "EveryService/Behaviours/ManageCommunityMembership.cs": {
       "artifactId": "behaviour:manage-community-membership",
-      "contentDigest": "sha256:6ea7b00ca70df422a94e5c595f0c4bdf4c66ca8a022dbc171f8b24770bcbfdfe"
+      "contentDigest": "sha256:c6bd40c359cd47a8e7b30091a020669d85222b962b61aefa179af5c612668ff0"
     },
     "EveryService/Behaviours/ManageCommunityMembershipLifetime.cs": {
       "artifactId": "behaviour:manage-community-membership-lifetime",
-      "contentDigest": "sha256:30d4e044276165390c38917245f4d0117a371c50dce613f53662987df5a653c6"
+      "contentDigest": "sha256:2f2b63cfb1fcb43d808a9f2a220ff7d87071169a2dfd485e00aeedcf1cd58048"
     },
     "EveryService/Behaviours/ManageConnection.cs": {
       "artifactId": "behaviour:manage-connection",
-      "contentDigest": "sha256:8d6cf8f2bf3a58f24f7ca705a9d00a0ea38567af80f19507ac92680c99c03443"
+      "contentDigest": "sha256:61ae5a705210a8ff8db6a13df4ef0196c2ae0537f94fc0a508191cb774d7be52"
     },
     "EveryService/Behaviours/ManageMemberContactAndProfile.cs": {
       "artifactId": "behaviour:manage-member-contact-and-profile",
-      "contentDigest": "sha256:0dca9021c3bfa35691b67defbb0884acee5c4bd977b1974127ad578b70c2278d"
+      "contentDigest": "sha256:afe50a7a6cf0041544f5888b17d3ddb071f0d71b4550058d3633e6043554a922"
     },
     "EveryService/Behaviours/ManageMemberLifetime.cs": {
       "artifactId": "behaviour:manage-member-lifetime",
-      "contentDigest": "sha256:b7ee201fc7d144155ce15c3f495f3dda7c173532a510bbcd6f1db33ba6f4ea58"
+      "contentDigest": "sha256:f99808aedbaed7874281271b24e23af5c428306187afb969b1958438a2725e2b"
     },
     "EveryService/Behaviours/ManageMemberNotificationPreferences.cs": {
       "artifactId": "behaviour:manage-member-notification-preferences",
-      "contentDigest": "sha256:dfa10afda2c966262be39c128a7fb2ec2d1815dcfac2376da54f5599c5b8b7ee"
+      "contentDigest": "sha256:25a71484e5bb597fe2dfbb7981eea6b0175a5f90a60a204cc16a762060ec4ce3"
     },
     "EveryService/Behaviours/ManageMemberPrivacyAndFeedPreferences.cs": {
       "artifactId": "behaviour:manage-member-privacy-and-feed-preferences",
-      "contentDigest": "sha256:a2c06e777832361fba4962fcdf6a290a482f2ce53ec60f76e841a366d14269dc"
+      "contentDigest": "sha256:13a0af732a0f06c94721f8af6fd6932cee8488689304cf59d68e08246fbec5bd"
     },
     "EveryService/Behaviours/ManageProviderOnboarding.cs": {
       "artifactId": "behaviour:manage-provider-onboarding",
-      "contentDigest": "sha256:942fc722bdb6605bdccd5e1801fdf8327be4828c14ae8b1db72f5fc4409ad93c"
+      "contentDigest": "sha256:8a8b6f8be5e73745e4464193f409a65185f56d94d8bd5836bb5e723416bb4940"
     },
     "EveryService/Behaviours/ManageQuoteAndJob.cs": {
       "artifactId": "behaviour:manage-quote-and-job",
-      "contentDigest": "sha256:8207e4c2137d45f198e8a545cc6e72ab24adaf502e80ef4693a7f6c5c10bdae0"
+      "contentDigest": "sha256:2cbc43ea477c8921313e56556d74111f201f8f7ddaa16c89c1101b786c0bdf71"
     },
     "EveryService/Behaviours/ManageRecommendation.cs": {
       "artifactId": "behaviour:manage-recommendation",
-      "contentDigest": "sha256:de202deffdf1048ef7044186752e4730e8d30219bcfc1c949ad742b6479edc1a"
+      "contentDigest": "sha256:527082766361305735e29feebe3f9961fd22e80b158967d9dfacfa6d030aa475"
     },
     "EveryService/Behaviours/PublishProviderCapability.cs": {
       "artifactId": "behaviour:publish-provider-capability",
-      "contentDigest": "sha256:63e12e578114d7b5c1911f9657e08a353c3189e736b11f93aac14942175ddd90"
+      "contentDigest": "sha256:cc790b9c7cffe00f46a8678f59f9871e2566729a937d5715c70028295d197d18"
     },
     "EveryService/Entities/Business.cs": {
       "artifactId": "entity:business",

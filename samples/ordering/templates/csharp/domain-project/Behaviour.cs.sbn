@@ -7,11 +7,11 @@ public enum {{ definition.stage_type }}
 
 public static class {{ definition.name }}
 {
-    public static {{ definition.stage_type }} Apply(
+{{ for t in definition.transitions }}    public static {{ definition.stage_type }} {{ t.name }}(
         {{ definition.stage_type }} current,
         {{ definition.facts_type }} facts) =>
-{{ if definition.transitions.size == 0 }}        current;{{ end }}{{ for t in definition.transitions }}        current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.guard != "" }} && {{ t.guard }}{{ end }}
+        current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.guard != "" }} && {{ t.guard }}{{ end }}
             ? {{ definition.stage_type }}.{{ t.target_stage }}
-            : {{ if for.last }}current;{{ else }}
-{{ end }}{{ end }}
-}
+            : current;
+{{ if !for.last }}
+{{ end }}{{ end }}}

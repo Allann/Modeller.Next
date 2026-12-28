@@ -23,8 +23,8 @@
     { "id": "enumeration", "path": "Enumeration.cs.sbn", "digest": "sha256:d2881f913fe3796d324dc237658783e2c2034d1c5a7245d0bf21390a8b60a60f" },
     { "id": "rule", "path": "Rule.cs.sbn", "digest": "sha256:fbe51bd96f366d3472d1b81f1523f022d56444d95eb8e22a56d3cb28a363b8d8" },
     { "id": "rule-api", "path": "RuleApi.cs.sbn", "digest": "sha256:2378c9dc42da80881bda95dc5c535a6a7ca6220d2529bff5cccec5b1c4e45077" },
-    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:3bd5e088d992a645bb1ef3f7e36f25264901b9ede5d145b82b9ac6bd58a6a71f" },
-    { "id": "behaviour-api", "path": "BehaviourApi.cs.sbn", "digest": "sha256:6b8807369957b767f7dfacad5c2c599f11ab91e10155fdc266f33a7f5bd0bc18" }
+    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:ef3008f1ee7e8902f79d86da41eab1592e3b914cd790852247320d54e0706043" },
+    { "id": "behaviour-api", "path": "BehaviourApi.cs.sbn", "digest": "sha256:9bebdb5cdb7947d978c3d0c164305f44adc8b090f3d8387368245a1a4121426b" }
   ],
   "outputs": [
     { "id": "solution", "scope": "context", "templateId": "solution", "logicalPath": "{projectName}.slnx", "owner": "csharp-api-project" },

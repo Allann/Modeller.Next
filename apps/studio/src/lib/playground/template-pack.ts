@@ -23,7 +23,7 @@ export const TEMPLATE_PACK_FILES: ReadonlyArray<{ path: string; content: string 
     { "id": "entity", "path": "Entity.cs.sbn", "digest": "sha256:8d78315565c4142feeac6a758b3d03c647a56075b6b3d1da35b39b3a08d88551" },
     { "id": "enumeration", "path": "Enumeration.cs.sbn", "digest": "sha256:da121a0ad1daada82766d7f6e5564a1f586370769b39bdb5fd74190e2f1c547e" },
     { "id": "rule", "path": "Rule.cs.sbn", "digest": "sha256:ce40a83420c470d5b6c1ee599ce10a92470836692c8f5007d0dbd001e4353595" },
-    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:e2a501749fe99980133878c8575b69563d760494071a4a600aedfb46a38a53db" }
+    { "id": "behaviour", "path": "Behaviour.cs.sbn", "digest": "sha256:a47f15bcbb6bf06b70178d4ddf9cbb16a75dbe8dda122555f6e450718e471313" }
   ],
   "outputs": [
     { "id": "solution", "scope": "context", "templateId": "solution", "logicalPath": "{projectName}.slnx", "owner": "csharp-domain-project" },
@@ -94,14 +94,14 @@ public enum {{ definition.stage_type }}
 
 public static class {{ definition.name }}
 {
-    public static {{ definition.stage_type }} Apply(
+{{ for t in definition.transitions }}    public static {{ definition.stage_type }} {{ t.name }}(
         {{ definition.stage_type }} current,
         {{ definition.facts_type }} facts) =>
-{{ for t in definition.transitions }}        current == {{ definition.stage_type }}.{{ t.source_stage }} && {{ t.guard }}
+        current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.guard != "" }} && {{ t.guard }}{{ end }}
             ? {{ definition.stage_type }}.{{ t.target_stage }}
-            : {{ if for.last }}current;{{ else }}
-{{ end }}{{ end }}
-}
+            : current;
+{{ if !for.last }}
+{{ end }}{{ end }}}
 `,
   },
   {

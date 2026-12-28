@@ -110,6 +110,7 @@ public sealed class CSharpTemplateGlobalsProvider(
     {
         var transitions = behaviour.Transitions.Select(transition => new
         {
+            name = Identifier(transition.Source.Name.Value),
             source_stage = Identifier(transition.SourceStage.Name.Value),
             target_stage = Identifier(transition.TargetStage.Name.Value),
             guard = string.Join(" && ", transition.GuardRules.Select(rule => $"{SubjectName(rule.Name.Value)}.Determine(facts)"))

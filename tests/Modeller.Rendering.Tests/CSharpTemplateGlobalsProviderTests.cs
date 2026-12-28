@@ -17,6 +17,8 @@ public sealed class CSharpTemplateGlobalsProviderTests
 
         var transitions = Get<System.Collections.IEnumerable>(definition, "transitions").Cast<object>().ToArray();
         Assert.Equal(2, transitions.Length);
+        Assert.Equal(behaviour.Transitions.Select(transition => CSharpTemplateNaming.Identifier(transition.Name.Value)),
+            transitions.Select(transition => Get<string>(transition, "name")));
         Assert.Equal("Draft", Get<string>(transitions[0], "source_stage"));
         Assert.Equal("Submitted", Get<string>(transitions[0], "target_stage"));
         Assert.Equal("FirstGuard.Determine(facts)", Get<string>(transitions[0], "guard"));
