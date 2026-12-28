@@ -83,3 +83,19 @@ application contract; rendering itself performs no writes.
 The [generation-plan reference](/docs/reference/generation-plans) documents the
 only accepted renderer input. CLI generation preview will compose these two
 interfaces; safe application remains owned by issue #6.
+
+## C# name clashes
+
+Two definitions with different names can become the same C# name. When all
+artifacts are rendered, `TemplateRenderer` examines the `.cs` files and returns
+no artifacts if it finds a clash:
+
+| Code | Meaning |
+| --- | --- |
+| `rendering.csharp.type-name-clash` | More than one artifact declares the same type in the same namespace. The message names the artifacts. |
+| `rendering.csharp.method-name-clash` | A method has the same name as its class, or as a type that the class uses. An example is a transition `Member activation` with the guard rule `Determine member activation`. |
+
+To correct a clash, rename one of the definitions or change the template pack.
+The check reads the rendered source and not the model, because each pack selects
+its own namespaces. It does not examine partial, file-local or generic types for
+duplicates, or files without a file-scoped namespace.

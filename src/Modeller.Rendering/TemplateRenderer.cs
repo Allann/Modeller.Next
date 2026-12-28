@@ -75,7 +75,8 @@ public static class TemplateRenderer
                     adapter.ContractVersion)));
         }
 
-        return new RenderingResult(rendered.ToImmutable(), []);
+        var clashes = CSharpNameClashes.Find(rendered);
+        return clashes.IsEmpty ? new RenderingResult(rendered.ToImmutable(), []) : new RenderingResult([], clashes);
     }
 
     private static string Digest(string content) =>
