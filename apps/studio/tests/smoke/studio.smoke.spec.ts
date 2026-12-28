@@ -75,6 +75,34 @@ test('Restart after a server crash saves the edits typed while it was down', asy
   expect(await app.workspaceRoot(page)).toBe(root);
 });
 
+test('Restart shows the document again when the server crashed before the editor had connected', async ({ studio }) => {
+  const root = await studio.openSampleAtLaunch('child-care');
+  const app = await studio.launch();
+  const page = await app.electron.firstWindow();
+  let breakFirstConnection: (() => Promise<void>) | undefined;
+  await page.routeWebSocket('**/lsp', (socket) => {
+    // The first connection opens but never answers, as if the language server is still starting.
+    if (breakFirstConnection) socket.connectToServer();
+    else breakFirstConnection = () => socket.close();
+  });
+  // The route applies only to pages that load after it is set.
+  await page.reload();
+  await document(page, 'context.modeller').click();
+  await expect(page.locator('.view-lines')).toContainText('context');
+  await expect.poll(() => breakFirstConnection).toBeDefined();
+
+  app.killServer();
+  await breakFirstConnection!();
+  await expect.poll(async () => (await app.dialogs()).length).toBe(1);
+  await page.locator('.editor-container .monaco-editor').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\n# typed while down');
+  await app.selectInLatestDialog('Restart');
+
+  await expect.poll(() => readFile(path.join(root, 'model', 'context.modeller'), 'utf-8')).toContain('# typed while down');
+  await expect(page.locator('.view-lines')).toContainText('typed while down');
+});
+
 test('Close after a server crash ends Studio', async ({ studio }) => {
   await studio.openSampleAtLaunch('child-care');
   const app = await studio.launch();
