@@ -180,7 +180,7 @@ public sealed class ZenRuleExecutionTests
     {
         var binding = RulesRuntime.Bind(
             source.Snapshot, [source.Package], FunctionCatalogue.Empty, RuntimeLimits.Default,
-            compileRule ?? RuleJdmCompiler.Compile, TestContext.Current.CancellationToken);
+            JdmCompilers.Default with { Rule = compileRule ?? RuleJdmCompiler.Compile }, TestContext.Current.CancellationToken);
         Assert.Empty(binding.Diagnostics);
         return binding.Plan!;
     }

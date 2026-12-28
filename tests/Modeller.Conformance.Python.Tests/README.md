@@ -9,6 +9,12 @@ temp directory that is always cleaned up.
 `GeneratedSourceTreeHarness` is parameterized by pack directory and renderer capability, so a future language
 renderer's conformance suite can reuse it directly instead of re-deriving the pipeline wiring.
 
+## Generated rule agreement tests
+
+`GeneratedRuleAgreementTests` gives every complete input of every Child Care rule to the rules runtime and to the
+generated code, and expects the same conclusion. It compiles the generated C# in memory for both C# packs. The Python
+test needs an interpreter with `pydantic`, and skips or fails as the toolchain tests below do.
+
 ## Python toolchain tests
 
 `PythonToolchainTests` verifies the generated package with an actual Python interpreter:

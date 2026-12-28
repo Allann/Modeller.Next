@@ -4,9 +4,10 @@ description: Bind validated federation snapshots and evaluate typed rules with d
 ---
 
 `Modeller.Rules` is the reference implementation of the reusable rules-runtime
-contract. It compiles each rule to a JSON Decision Model and executes it with
-GoRules Zen, as [Rule source and execution](/docs/architecture/decisions/rule-source-and-execution)
-decides. Decision tables still use the earlier Modeller implementation. It exposes one deep two-stage interface:
+contract. It compiles each rule and decision table to a JSON Decision Model and
+executes it with GoRules Zen, as
+[Rule source and execution](/docs/architecture/decisions/rule-source-and-execution)
+decides. It exposes one deep two-stage interface:
 
 ```csharp
 RuntimeBindingResult RulesRuntime.Bind(
@@ -41,6 +42,12 @@ The same operation evaluates [decision tables](/docs/concepts/ubiquitous-languag
 The initial **Unique** policy requires every complete Truth-Fact combination to
 match exactly one row. Binding rejects duplicate inputs, unresolved conclusions,
 overlapping rows, incomplete tables, and tables exceeding 16 inputs.
+
+Zen gives the same empty answer for a missing fact and for no matching row. Thus
+each compiled document has two tables with the same rows. One gives the row that
+matches. The other gives each row that the supplied facts do not exclude. If no
+row matches, the facts that those rows need are the missing facts. A determined
+result reports only the facts that the selected row uses.
 
 The Child Care 1.1 fixture classifies ACCS eligibility. Active enrolment plus
 supporting evidence selects **Eligible**; an inactive enrolment selects
@@ -113,10 +120,9 @@ traces semantically. The same immutable plan can evaluate requests concurrently
 without sharing facts, findings, evidence, traces, or cancellation.
 
 `RuntimeLimits` bounds expression depth, request collection size, and canonical
-trace nodes. `MaximumSteps` bounds the size of a rule expression at binding,
-because Zen does not count steps, and the conditions that a decision table
-examines at evaluation. Trace exhaustion and decision-table work exhaustion
-produce stable failed results. Oversized request collections are invalid.
+trace nodes. `MaximumSteps` bounds the size of a rule expression and the number
+of cells in a decision table. It applies at binding, because Zen does not count
+steps. Trace exhaustion produces a stable failed result. Oversized request collections are invalid.
 Machine-dependent time and memory limits remain host controls rather than
 semantic results.
 
