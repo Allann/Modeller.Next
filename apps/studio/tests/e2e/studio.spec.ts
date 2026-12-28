@@ -1,7 +1,40 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function createStandaloneWorkspace(): Promise<{ root: string; documentPath: string }> {
+  const root = await mkdtemp(path.join(tmpdir(), 'modeller-studio-workspace-'));
+  await mkdir(path.join(root, '.modeller'), { recursive: true });
+  await mkdir(path.join(root, 'model'), { recursive: true });
+  await writeFile(
+    path.join(root, '.modeller', 'config.json'),
+    JSON.stringify({ version: '1.0', sources: ['model/context.modeller'] }, null, 2),
+  );
+  const documentPath = path.join(root, 'model', 'context.modeller');
+  await writeFile(documentPath, 'rml 1.0\ncontext Standalone Workspace\n  version 1.0.0\nend\n');
+  return { root, documentPath };
+}
+
+// Studio's CLI child processes run with the workspace as their working directory, and Windows
+// refuses to delete a directory while one is still exiting — so retry instead of failing the test.
+async function removeWorkspace(root: string): Promise<void> {
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+
+async function openStandaloneDocument(page: Page, root: string): Promise<void> {
+  // samples/child-care also has a context.modeller, so wait for its own files to appear and then
+  // go away; otherwise the click below can open the sample's document instead.
+  const sampleDocument = page.getByText('booking.modeller', { exact: true });
+  await page.goto('/');
+  await expect(sampleDocument).toBeVisible();
+  await page.getByLabel('Workspace directory path').fill(root);
+  await page.getByLabel('Workspace directory path').press('Enter');
+  await expect(sampleDocument).not.toBeVisible();
+
+  await page.getByText('context.modeller', { exact: true }).click();
+  await expect(page.locator('.view-lines')).toContainText('Standalone Workspace', { timeout: 15_000 });
+}
 
 test('studio loads, lists sample documents, opens one in Monaco', async ({ page }) => {
   await page.goto('/');
@@ -85,29 +118,10 @@ test('reports an error and keeps the previous workspace when the directory has n
 });
 
 test('loads a workspace directory outside samples/, and edits reach disk only once the debounced save fires', async ({ page }) => {
-  const workspaceRoot = await mkdtemp(path.join(tmpdir(), 'modeller-studio-workspace-'));
+  const { root: workspaceRoot, documentPath } = await createStandaloneWorkspace();
   try {
-    await mkdir(path.join(workspaceRoot, '.modeller'), { recursive: true });
-    await mkdir(path.join(workspaceRoot, 'model'), { recursive: true });
-    await writeFile(
-      path.join(workspaceRoot, '.modeller', 'config.json'),
-      JSON.stringify({ version: '1.0', sources: ['model/context.modeller'] }, null, 2),
-    );
-    const documentPath = path.join(workspaceRoot, 'model', 'context.modeller');
-    await writeFile(documentPath, 'rml 1.0\ncontext Standalone Workspace\n  version 1.0.0\nend\n');
-
-    await page.goto('/');
-    await page.getByLabel('Workspace directory path').fill(workspaceRoot);
-    await page.getByLabel('Workspace directory path').press('Enter');
-
-    const documentLoad = page.waitForResponse(
-      (response) => response.url().includes('/api/document') && response.request().method() === 'GET' && response.status() === 200,
-    );
-    await page.getByText('context.modeller', { exact: true }).click();
-    await documentLoad;
+    await openStandaloneDocument(page, workspaceRoot);
     const editor = page.locator('.editor-container .monaco-editor');
-    await expect(editor).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.view-lines')).toContainText('Standalone Workspace');
 
     const savePut = page.waitForResponse(
       (response) => response.url().includes('/api/document') && response.request().method() === 'PUT',
@@ -127,6 +141,25 @@ test('loads a workspace directory outside samples/, and edits reach disk only on
     const onDiskAfterSave = await readFile(documentPath, 'utf-8');
     expect(onDiskAfterSave).toContain('edited');
   } finally {
-    await rm(workspaceRoot, { recursive: true, force: true });
+    await removeWorkspace(workspaceRoot);
+  }
+});
+
+test('saves an edit typed before the language server has connected', async ({ page }) => {
+  // Arrange: accept the language server socket but never answer on it.
+  await page.routeWebSocket('**/lsp', () => {});
+  const { root: workspaceRoot, documentPath } = await createStandaloneWorkspace();
+  try {
+    await openStandaloneDocument(page, workspaceRoot);
+
+    // Act
+    await page.locator('.editor-container .monaco-editor').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' edited');
+
+    // Assert
+    await expect.poll(() => readFile(documentPath, 'utf-8')).toContain('edited');
+  } finally {
+    await removeWorkspace(workspaceRoot);
   }
 });

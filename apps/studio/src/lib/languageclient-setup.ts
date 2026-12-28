@@ -24,6 +24,7 @@ export async function startLanguageClient(
   container: HTMLElement,
   path: string,
   content: string,
+  onChange: (value: string) => void,
   isCancelled: () => boolean,
 ): Promise<StudioEditorSession | undefined> {
   await registerModellerLanguages(monaco);
@@ -34,6 +35,9 @@ export async function startLanguageClient(
   const uri = toModelUri(path);
   const model = monaco.editor.createModel(content, languageId, monaco.Uri.parse(uri));
   const editor = monaco.editor.create(container, { ...MODELLER_EDITOR_OPTIONS, model });
+  // Subscribed before the await below: the editor already accepts typing here, and an edit made
+  // while the language server is still connecting (or never connects) must be saved too.
+  model.onDidChangeContent(() => onChange(model.getValue()));
 
   const attached = await openDocument(monaco, languageId, uri, model);
   if (isCancelled()) {

@@ -18,13 +18,10 @@ export function MonacoEditor({ path, content, onChange }: { path: string; conten
     let cancelled = false;
     let activeSession: StudioEditorSession | undefined;
 
-    void startLanguageClient(container, path, content, () => cancelled).then((session) => {
+    void startLanguageClient(container, path, content, onChange, () => cancelled).then((session) => {
       // If cancelled before this resolved, startLanguageClient already
       // disposed everything itself — see the isCancelled checks there.
       if (!session) return;
-      session.editor.onDidChangeModelContent(() => {
-        onChange(session.editor.getValue());
-      });
       // Cleanup may have already fired while this was still in flight (it
       // only found `activeSession` unset at the time, so couldn't dispose
       // this session itself) — cover that narrow race window here.
