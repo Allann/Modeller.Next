@@ -165,10 +165,6 @@
       "artifactId": "enumeration:profile-visibility",
       "contentDigest": "sha256:c728a8f51ead7452279c499d0badc9dc8184f710393d602ad9d20ea234561959"
     },
-    "EveryService/Enumerations/RecommendationVisibility.cs": {
-      "artifactId": "enumeration:recommendation-visibility",
-      "contentDigest": "sha256:1e63ec9ea648d4f18a3e75f954b2bc23551ed3f57530574f1679f5920457898f"
-    },
     "EveryService/Enumerations/VisibilityScope.cs": {
       "artifactId": "enumeration:visibility-scope",
       "contentDigest": "sha256:30120cf22a299d0211269d25c4f808775d64a345e0ef6aa62d27aaf7bda67e75"
