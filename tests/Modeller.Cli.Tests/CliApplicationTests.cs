@@ -221,6 +221,23 @@ public sealed class CliApplicationTests
     }
 
     [Fact]
+    public async Task Generate_workspace_names_both_definitions_when_they_become_the_same_csharp_type()
+    {
+        var files = await RepositorySampleFiles("everyservice");
+        foreach (var path in new[] { "samples/everyservice/model/rules.modeller", "samples/everyservice/model/behaviours.modeller" })
+            files[path] = files[path].Replace("Determine community membership eligibility", "Determine community membership", StringComparison.Ordinal);
+        var host = new RecordingCliHost(files);
+
+        var exit = await CliApplication.RunAsync(
+            ["generate", "--workspace", "samples/everyservice"], host, TestContext.Current.CancellationToken);
+
+        Assert.NotEqual(CliExitCode.Success, exit);
+        Assert.Contains("rendering.csharp.type-name-clash", host.StandardError, StringComparison.Ordinal);
+        Assert.Contains("'entity:community-membership' and 'rule:determine-community-membership'", host.StandardError, StringComparison.Ordinal);
+        Assert.Equal(0, host.WriteCount);
+    }
+
+    [Fact]
     public async Task Generate_workspace_projects_changed_semantics_through_the_same_template()
     {
         var originalFiles = await WorkspaceFiles();
