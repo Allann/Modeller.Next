@@ -15,15 +15,15 @@ public static class RulesRuntime
         FunctionCatalogue functions,
         RuntimeLimits limits,
         CancellationToken cancellationToken = default) =>
-        Bind(snapshot, packages, functions, limits, RuleJdmCompiler.Compile, cancellationToken);
+        Bind(snapshot, packages, functions, limits, JdmCompilers.Default, cancellationToken);
 
-    // Tests use their own compiler to make Zen fail or run slowly, which a compiled rule cannot do.
+    // Tests use their own compilers to make Zen fail or run slowly, which a compiled definition cannot do.
     internal static RuntimeBindingResult Bind(
         FederationSnapshot snapshot,
         IEnumerable<LoadedContextPackage> packages,
         FunctionCatalogue functions,
         RuntimeLimits limits,
-        Func<RuleDefinition, string> compileRule,
+        JdmCompilers compilers,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -73,7 +73,7 @@ public static class RulesRuntime
         }
         foreach (var decision in decisions.Values)
         {
-            ValidateDecision(decision, diagnostics);
+            ValidateDecisionSize(decision, limits, diagnostics);
         }
 
         var ordered = diagnostics.OrderBy(item => item.SemanticId, StringComparer.Ordinal)
@@ -82,8 +82,25 @@ public static class RulesRuntime
             ? new RuntimeBindingResult(null, ordered)
             : new RuntimeBindingResult(new RuntimePlan(
                 snapshot,
-                rules.ToImmutableDictionary(rule => rule.Key, rule => new BoundRule(rule.Value, compileRule(rule.Value))),
-                rules, decisions, functions, limits), []);
+                rules.Values.Select(rule => KeyValuePair.Create<SemanticId, IBoundTarget>(rule.Id, new BoundRule(rule, compilers.Rule(rule))))
+                    .Concat(decisions.Values.Select(decision => KeyValuePair.Create<SemanticId, IBoundTarget>(decision.Id, new BoundDecision(decision, compilers.Decision(decision)))))
+                    .ToImmutableDictionary(),
+                functions, limits), []);
+    }
+
+    // The size check comes first, because the other checks compare each row with all the others.
+    private static void ValidateDecisionSize(DecisionDefinition decision, RuntimeLimits limits, ImmutableArray<RuntimeDiagnostic>.Builder diagnostics)
+    {
+        if (decision.Table.Rows.Sum(row => (long)row.Conditions.Length) <= limits.MaximumSteps)
+        {
+            ValidateDecision(decision, diagnostics);
+            return;
+        }
+        diagnostics.Add(new RuntimeDiagnostic(
+            "runtime.binding.decision-size-exceeded",
+            RuntimeDiagnosticStage.Binding,
+            "A decision table exceeds the configured deterministic size limit.",
+            decision.Id.ToString()));
     }
 
     private static void ValidateDecision(DecisionDefinition decision, ImmutableArray<RuntimeDiagnostic>.Builder diagnostics)
@@ -168,42 +185,40 @@ public static class RulesRuntime
         : 1;
 }
 
+/// <summary>The functions that change a definition to the JDM document that Zen runs.</summary>
+internal sealed record JdmCompilers(Func<RuleDefinition, string> Rule, Func<DecisionDefinition, string> Decision)
+{
+    public static JdmCompilers Default { get; } = new(RuleJdmCompiler.Compile, DecisionJdmCompiler.Compile);
+}
+
 public sealed class RuntimePlan
 {
-    private readonly ImmutableDictionary<SemanticId, BoundRule> boundRules;
-    private readonly ImmutableDictionary<SemanticId, RuleDefinition> rules;
-    private readonly ImmutableDictionary<SemanticId, DecisionDefinition> decisions;
+    private readonly ImmutableDictionary<SemanticId, IBoundTarget> targets;
     private readonly FunctionCatalogue functions;
     private readonly RuntimeLimits limits;
 
     internal RuntimePlan(
         FederationSnapshot snapshot,
-        ImmutableDictionary<SemanticId, BoundRule> boundRules,
-        ImmutableDictionary<SemanticId, RuleDefinition> rules,
-        ImmutableDictionary<SemanticId, DecisionDefinition> decisions,
+        ImmutableDictionary<SemanticId, IBoundTarget> targets,
         FunctionCatalogue functions,
         RuntimeLimits limits)
     {
         Snapshot = snapshot;
-        this.boundRules = boundRules;
-        this.rules = rules;
-        this.decisions = decisions;
+        this.targets = targets;
         this.functions = functions;
         this.limits = limits;
     }
 
     public FederationSnapshot Snapshot { get; }
     public string RuntimeVersion => RulesRuntime.RuntimeVersion;
-    public string RulesEngineVersion => ZenRule.EngineVersion;
+    public string RulesEngineVersion => ZenModel.EngineVersion;
     public string FunctionCatalogueVersion => functions.Version;
 
     public async Task<EvaluationResult> EvaluateAsync(EvaluationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        rules.TryGetValue(request.Target, out var rule);
-        decisions.TryGetValue(request.Target, out var decision);
-        if (rule is null && decision is null)
+        if (!targets.TryGetValue(request.Target, out var target))
         {
             return new InvalidResult(Snapshot, request.RequestId, request.Target,
                 [new RuntimeDiagnostic("runtime.request.target-unresolved", RuntimeDiagnosticStage.Request, "The requested rule is not present in the bound snapshot.", request.Target.ToString())]);
@@ -214,10 +229,8 @@ public sealed class RuntimePlan
                 [new RuntimeDiagnostic("runtime.request.collection-limit", RuntimeDiagnosticStage.Request, "The request exceeds the configured deterministic collection limit.", request.Target.ToString())]);
         }
 
-        var knownFacts = (rule is not null ? rule.InputFacts : decision!.InputFacts)
-            .Select(reference => reference.TargetId).ToHashSet();
         var invalidFact = request.Facts.Keys.OrderBy(id => id.ToString(), StringComparer.Ordinal)
-            .FirstOrDefault(id => !knownFacts.Contains(id));
+            .FirstOrDefault(id => !target.InputFacts.Contains(id));
         if (invalidFact != default)
         {
             return new InvalidResult(Snapshot, request.RequestId, request.Target,
@@ -230,129 +243,8 @@ public sealed class RuntimePlan
                 [new RuntimeDiagnostic("runtime.request.fact-type-mismatch", RuntimeDiagnosticStage.Request, "A supplied Fact value does not match its declared type.", invalid.Key.ToString())]);
         }
 
-        if (decision is not null)
-        {
-            return EvaluateDecision(request, decision, cancellationToken);
-        }
-
-        return await boundRules[request.Target].EvaluateAsync(Snapshot, request, limits, cancellationToken).ConfigureAwait(false);
+        return await target.EvaluateAsync(Snapshot, request, limits, cancellationToken).ConfigureAwait(false);
     }
-
-    private EvaluationResult EvaluateDecision(
-        EvaluationRequest request,
-        DecisionDefinition decision,
-        CancellationToken cancellationToken)
-    {
-        var missing = new Dictionary<SemanticId, string?>();
-        var referenced = new HashSet<SemanticId>();
-        var traceNodes = new List<TraceNode>();
-        var steps = 0;
-        for (var rowIndex = 0; rowIndex < decision.Table.Rows.Length; rowIndex++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var row = decision.Table.Rows[rowIndex];
-            var rowMissing = new List<TruthDecisionCondition>();
-            var mismatched = false;
-            foreach (var condition in row.Conditions)
-            {
-                if (++steps > limits.MaximumSteps)
-                {
-                    return new FailedResult(Snapshot, request.RequestId, request.Target,
-                        [new RuntimeDiagnostic("runtime.limit.work-exceeded", RuntimeDiagnosticStage.Evaluation, "Evaluation exceeded a deterministic runtime limit.", decision.Id.ToString())],
-                        DecisionTrace(request, decision.Id, traceNodes, TraceNodeStatus.Failed));
-                }
-                if (condition.Expected is null) continue;
-                referenced.Add(condition.Fact.TargetId);
-                if (!request.Facts.TryGetValue(condition.Fact.TargetId, out var supplied))
-                {
-                    rowMissing.Add(condition);
-                    continue;
-                }
-                if (((TruthFactValue)supplied).Value != condition.Expected)
-                {
-                    mismatched = true;
-                    break;
-                }
-            }
-
-            if (mismatched) continue;
-            if (rowMissing.Count > 0)
-            {
-                foreach (var condition in rowMissing)
-                    missing.TryAdd(condition.Fact.TargetId, condition.MissingFindingCode);
-                continue;
-            }
-
-            AddDecisionTraceNode(request, traceNodes, $"decision/row/{rowIndex}", row.Id, TraceNodeStatus.Determined);
-            if (traceNodes.Count > limits.MaximumTraceNodes)
-            {
-                return new FailedResult(Snapshot, request.RequestId, request.Target,
-                    [new RuntimeDiagnostic("runtime.limit.trace-exceeded", RuntimeDiagnosticStage.Evaluation, "Evaluation exceeded a deterministic runtime limit.", decision.Id.ToString())],
-                    DecisionTrace(request, decision.Id, traceNodes.Take(limits.MaximumTraceNodes).ToList(), TraceNodeStatus.Failed));
-            }
-            var evidence = PermittedEvidence(request, referenced);
-            var finding = new Finding("finding-0001", row.FindingCode, FindingDisposition.Supporting, decision.Id,
-                referenced.OrderBy(id => id.ToString(), StringComparer.Ordinal).ToImmutableArray(),
-                evidence.Select(item => item.Id).ToImmutableArray());
-            AddDecisionTraceNode(request, traceNodes, "decision/conclusion", row.Conclusion.TargetId, TraceNodeStatus.Determined);
-            if (traceNodes.Count > limits.MaximumTraceNodes)
-            {
-                return new FailedResult(Snapshot, request.RequestId, request.Target,
-                    [new RuntimeDiagnostic("runtime.limit.trace-exceeded", RuntimeDiagnosticStage.Evaluation, "Evaluation exceeded a deterministic runtime limit.", decision.Id.ToString())],
-                    DecisionTrace(request, decision.Id, traceNodes.Take(limits.MaximumTraceNodes).ToList(), TraceNodeStatus.Failed));
-            }
-            return new DeterminedResult(
-                Snapshot, request.RequestId, request.Target,
-                new EvaluationConclusion(row.Conclusion.TargetId, new ClassificationFactValue(row.Conclusion.TargetId)),
-                [finding], evidence,
-                DecisionTrace(request, decision.Id, traceNodes, TraceNodeStatus.Determined));
-        }
-
-        if (missing.Count > 0)
-        {
-            var evidence = PermittedEvidence(request, referenced);
-            var findings = missing.OrderBy(item => item.Key.ToString(), StringComparer.Ordinal)
-                .Select((item, index) => new Finding(
-                    $"finding-{index + 1:D4}", item.Value ?? "evaluation.fact.missing",
-                    FindingDisposition.Preventing, decision.Id, [item.Key], []))
-                .ToImmutableArray();
-            AddDecisionTraceNode(request, traceNodes, "decision/information-required", decision.Id, TraceNodeStatus.Missing);
-            return new IndeterminateResult(
-                Snapshot, request.RequestId, request.Target,
-                missing.Keys.OrderBy(id => id.ToString(), StringComparer.Ordinal).ToImmutableArray(),
-                findings, evidence,
-                DecisionTrace(request, decision.Id, traceNodes, TraceNodeStatus.Missing));
-        }
-
-        return new FailedResult(Snapshot, request.RequestId, request.Target,
-            [new RuntimeDiagnostic("runtime.decision.no-match", RuntimeDiagnosticStage.Evaluation, "No decision-table row matched the supplied facts.", decision.Id.ToString())],
-            DecisionTrace(request, decision.Id, traceNodes, TraceNodeStatus.Failed));
-    }
-
-    private static ImmutableArray<EvidenceRecord> PermittedEvidence(EvaluationRequest request, HashSet<SemanticId> referenced) =>
-        request.Evidence.Where(item => item.FactIds.Any(referenced.Contains))
-            .Where(item => request.Disclosure == DisclosurePolicy.Audit || item.Sensitivity == EvidenceSensitivity.Public)
-            .OrderBy(item => item.Id, StringComparer.Ordinal).ToImmutableArray();
-
-    private static void AddDecisionTraceNode(
-        EvaluationRequest request,
-        List<TraceNode> nodes,
-        string path,
-        SemanticId semanticId,
-        TraceNodeStatus status)
-    {
-        if (request.TraceLevel == TraceLevel.Full)
-            nodes.Add(new TraceNode(path, semanticId, status, null));
-    }
-
-    private static CanonicalTrace? DecisionTrace(
-        EvaluationRequest request,
-        SemanticId decisionId,
-        List<TraceNode> nodes,
-        TraceNodeStatus status) =>
-        request.TraceLevel == TraceLevel.None
-            ? null
-            : new CanonicalTrace([new TraceNode("decision", decisionId, status, null), .. nodes]);
 }
 
 public sealed record RuntimeBindingResult(RuntimePlan? Plan, ImmutableArray<RuntimeDiagnostic> Diagnostics)
@@ -362,8 +254,8 @@ public sealed record RuntimeBindingResult(RuntimePlan? Plan, ImmutableArray<Runt
 
 /// <summary>
 /// Limits that do not depend on the speed of the computer. <see cref="MaximumSteps"/> limits the size of
-/// a rule expression at binding, because Zen does not count steps, and the conditions that a decision
-/// table examines at evaluation.
+/// a rule expression and the number of cells in a decision table. It applies at binding, because Zen
+/// does not count steps.
 /// </summary>
 public sealed record RuntimeLimits
 {

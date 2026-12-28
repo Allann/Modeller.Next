@@ -2,6 +2,7 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><IsPackable>false</IsPackable><IsTestProject>true</IsTestProject></PropertyGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" /><PackageReference Include="xunit.v3" /><PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
@@ -12,6 +13,7 @@
     <ProjectReference Include="../../src/Modeller.Parsing/Modeller.Parsing.csproj" />
     <ProjectReference Include="../../src/Modeller.Model/Modeller.Model.csproj" />
     <ProjectReference Include="../../src/Modeller.Contexts/Modeller.Contexts.csproj" />
+    <ProjectReference Include="../../src/Modeller.Rules/Modeller.Rules.csproj" />
     <ProjectReference Include="../../src/Modeller.Output/Modeller.Output.csproj" />
   </ItemGroup>
 </Project>

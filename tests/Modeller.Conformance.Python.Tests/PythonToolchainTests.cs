@@ -86,7 +86,7 @@ public sealed class PythonToolchainTests
     /// <c>.github/workflows/dotnet-tests.yml</c> — so a missing toolchain there means the pipeline itself is
     /// broken, and silently skipping would let issue #40's Python acceptance checks go unenforced.
     /// </summary>
-    private static void RequireToolchainOrSkip(bool available, string reason)
+    internal static void RequireToolchainOrSkip(bool available, string reason)
     {
         if (available) return;
         if (IsContinuousIntegration())
@@ -99,7 +99,7 @@ public sealed class PythonToolchainTests
 
     private static string EscapePythonString(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
-    private static string WriteToTempDirectory(IReadOnlyDictionary<string, string> files)
+    internal static string WriteToTempDirectory(IReadOnlyDictionary<string, string> files)
     {
         var root = Path.Combine(Path.GetTempPath(), "modeller-conformance-" + Guid.NewGuid().ToString("N"));
         foreach (var (path, content) in files)
@@ -111,7 +111,7 @@ public sealed class PythonToolchainTests
         return root;
     }
 
-    private static async Task<(int ExitCode, string Output)> RunPythonAsync(string interpreter, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    internal static async Task<(int ExitCode, string Output)> RunPythonAsync(string interpreter, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo(interpreter) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);

@@ -48,7 +48,7 @@ public static class GeneratedSourceTreeHarness
     {
         var sampleRoot = Path.Combine(RepositoryRoot(), sampleRootRelativeToRepository.Replace('/', Path.DirectorySeparatorChar));
 
-        var parsed = ParseModel(sampleRoot, cancellationToken);
+        var parsed = ParseSample(sampleRootRelativeToRepository, cancellationToken);
         if (!parsed.IsSuccess) return GeneratedSourceTreeResult.Failed(parsed.Diagnostics.IsEmpty ? "model.parse.failed" : parsed.Diagnostics[0].Code);
 
         var packDirectory = Path.Combine(sampleRoot, packDirectoryRelativeToSampleRoot.Replace('/', Path.DirectorySeparatorChar));
@@ -66,7 +66,8 @@ public static class GeneratedSourceTreeHarness
         {
             var path = Path.Combine(packDirectory, declared.Path.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(path)) return GeneratedSourceTreeResult.Failed($"template.missing:{declared.Id}");
-            var content = File.ReadAllText(path);
+            // Git can check templates out with CRLF on Windows, but the digests are for the committed LF text.
+            var content = File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
             var digest = Digest(content);
             if (!StringComparer.Ordinal.Equals(digest, declared.Digest)) return GeneratedSourceTreeResult.Failed($"template.digest-mismatch:{declared.Id}");
             templates[declared.Id] = new(digest, content);
@@ -121,8 +122,9 @@ public static class GeneratedSourceTreeHarness
     }
 
     /// <summary>Parses whatever model a sample workspace's own <c>.modeller/config.json</c> declares — nothing here is Child-Care-specific.</summary>
-    private static ParseResult ParseModel(string sampleRoot, CancellationToken cancellationToken)
+    public static ParseResult ParseSample(string sampleRootRelativeToRepository, CancellationToken cancellationToken)
     {
+        var sampleRoot = Path.Combine(RepositoryRoot(), sampleRootRelativeToRepository.Replace('/', Path.DirectorySeparatorChar));
         var configText = File.ReadAllText(Path.Combine(sampleRoot, ".modeller", "config.json"));
         using var config = JsonDocument.Parse(configText);
         var sources = config.RootElement.GetProperty("sources").EnumerateArray().Select(item => item.GetString()!).ToArray();
