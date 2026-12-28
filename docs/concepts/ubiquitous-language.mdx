@@ -162,8 +162,8 @@ Avoid using *outcome*, *effect*, or *return value* as synonyms for conclusion.
 A versioned, machine-readable input and independently authored expected semantic
 observation used to compare implementations against the same contract.
 
-For example, one ACCS conformance fixture may require the reference interpreter
-and generated .NET runtime to return the same typed conclusion, findings, and
+For example, one ACCS conformance fixture may require the rules runtime and
+any alternate runtime to return the same typed conclusion, findings, and
 canonical trace for the same federation snapshot and facts.
 
 Avoid using *golden implementation output*, *unit test*, or *runtime snapshot*
@@ -1002,7 +1002,7 @@ The accepted semantic baseline establishes these relationships:
   locations remain projections and provenance.
 
 See the [successor semantic baseline](/docs/architecture/decisions/successor-semantic-baseline)
-and [canonical rule expressions](/docs/architecture/decisions/canonical-rule-expressions),
+and [rule source and execution](/docs/architecture/decisions/rule-source-and-execution),
 and the [canonical semantic model](/docs/architecture/decisions/canonical-semantic-model)
 for the accepted decisions behind these statements.
 
