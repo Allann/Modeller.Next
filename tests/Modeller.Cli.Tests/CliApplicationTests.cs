@@ -238,6 +238,42 @@ public sealed class CliApplicationTests
     }
 
     [Fact]
+    public async Task Generate_ordering_workspace_writes_one_stage_type_for_two_behaviours_of_one_entity()
+    {
+        var files = await RepositorySampleFiles("ordering");
+        const string behaviours = "samples/ordering/model/behaviours/place-order.modeller";
+        files[behaviours] += """
+
+            behaviour Cancel order
+              for "Order"
+              outcome Order cancelled
+              end
+              transition Order cancellation
+                lifecycle "Order lifecycle"
+                from "Placed"
+                to "Draft"
+                outcome "Order cancelled"
+              end
+            end
+            """;
+        const string registry = "samples/ordering/.modeller/identities.json";
+        var identities = JsonNode.Parse(files[registry])!;
+        var ids = identities["documents"]!["model/behaviours/place-order.modeller"]!.AsArray();
+        for (var index = 0; index < 3; index++) ids.Add(Guid.CreateVersion7().ToString());
+        files[registry] = identities.ToJsonString();
+        var host = new RecordingCliHost(files);
+
+        var exit = await CliApplication.RunAsync(
+            ["generate", "--workspace", "samples/ordering"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+        var declaration = Assert.Single(host.Files, file => file.Key.EndsWith(".cs", StringComparison.Ordinal) && file.Value.Contains("public enum OrderStage", StringComparison.Ordinal));
+        Assert.EndsWith("Entities/Order.cs", declaration.Key, StringComparison.Ordinal);
+        Assert.Contains(host.Files.Keys, path => path.EndsWith("Behaviours/CancelOrder.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Generate_workspace_projects_changed_semantics_through_the_same_template()
     {
         var originalFiles = await WorkspaceFiles();
