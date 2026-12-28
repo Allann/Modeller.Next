@@ -3,7 +3,7 @@ title: Rule source and execution
 description: The .modeller text is the source of a rule, and GoRules Zen executes the JSON Decision Model compiled from it.
 ---
 
-Status: **Accepted**, 28 December 2026. Implementation is in progress.
+Status: **Accepted**, 28 December 2026. Implementation is complete.
 
 Source: [issue #160](https://github.com/Allann/Modeller.Next/issues/160), part of
 [issue #101](https://github.com/Allann/Modeller.Next/issues/101)
@@ -116,6 +116,6 @@ contract without one, the work stops and this decision is reviewed. Issue
   fixtures, but no interpreter change.
 - Modeller depends on an external native library, and on its release schedule and
   platforms.
-- Until the work in #101 is complete, `Modeller.Rules` still contains the earlier
-  interpreter. The [rules-runtime reference](/docs/reference/rules-runtime)
-  describes the implementation as it is now.
+- `Modeller.Rules` contains no interpreter. The
+  [rules-runtime reference](/docs/reference/rules-runtime) describes the
+  implementation.

@@ -195,8 +195,10 @@ wins. Once a result is published, it remains valid.
 
 The rules module exposes a two-stage deep interface:
 
-1. Bind a resolved federation snapshot and versioned deterministic function
-   catalog to create an immutable [runtime plan](/docs/concepts/ubiquitous-language#runtime-plan).
+1. Bind a resolved federation snapshot to create an immutable
+   [runtime plan](/docs/concepts/ubiquitous-language#runtime-plan). If the rule
+   language adds [declared functions](/docs/concepts/ubiquitous-language#declared-function),
+   binding also takes a versioned function catalog.
 2. Call one `Evaluate(request, cancellation)` operation repeatedly and
    concurrently.
 

@@ -56,7 +56,7 @@ public sealed class GeneratedRuleAgreementTests
         var package = GeneratedSourceTreeHarness.ParseSample("samples/child-care", cancellationToken).Package!;
         var revision = package.AuthoredRevision;
         var snapshot = new FederationSnapshot([new(revision.Id.ToString(), revision.Slug.Value, revision.ContextVersion, package.PackageDigest, package.SemanticDigest)]);
-        var binding = RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, cancellationToken);
+        var binding = RulesRuntime.Bind(snapshot, [package], RuntimeLimits.Default, cancellationToken);
         Assert.Empty(binding.Diagnostics);
         var factNames = revision.Definitions.OfType<FactDefinition>().ToDictionary(fact => fact.Id, fact => Key(fact.Name.Value));
         var cases = ImmutableArray.CreateBuilder<RuleCase>();

@@ -5,6 +5,8 @@ description: What pattern does CommBank Technology's "AI Guardrails That Prove, 
 
 Date: 2026-08-05
 
+This research is kept as history. It calls the earlier Modeller interpreter the semantic authority. [Rule source and execution](/docs/architecture/decisions/rule-source-and-execution) replaced that interpreter with GoRules Zen on 28 December 2026, and reviewed conformance fixtures now decide what is correct. The solver experiment is archived in [issue #99](https://github.com/Allann/Modeller.Next/issues/99) and is not part of Modeller.
+
 ## Question
 
 What pattern does CommBank Technology's [AI Guardrails That Prove, Not Guess](https://medium.com/@CommBankTechnology/ai-guardrails-that-prove-not-guess-8b9372f8d4be) propose, how strong are its claims, and what parts could Modeller adopt?

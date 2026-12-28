@@ -12,13 +12,11 @@ public static class RulesRuntime
     public static RuntimeBindingResult Bind(
         FederationSnapshot snapshot,
         IEnumerable<LoadedContextPackage> packages,
-        FunctionCatalogue functions,
         RuntimeLimits limits,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(packages);
-        ArgumentNullException.ThrowIfNull(functions);
         ArgumentNullException.ThrowIfNull(limits);
         cancellationToken.ThrowIfCancellationRequested();
         var supplied = packages.ToImmutableArray();
@@ -75,7 +73,7 @@ public static class RulesRuntime
         return ordered.Length > 0
             ? new RuntimeBindingResult(null, ordered)
             : new RuntimeBindingResult(new RuntimePlan(
-                snapshot, supplied.SelectMany(BindTargets).ToImmutableDictionary(), functions, limits), []);
+                snapshot, supplied.SelectMany(BindTargets).ToImmutableDictionary(), limits), []);
     }
 
     private static void RequireCompiledRules(LoadedContextPackage package, ImmutableArray<RuntimeDiagnostic>.Builder diagnostics)
@@ -202,25 +200,21 @@ public static class RulesRuntime
 public sealed class RuntimePlan
 {
     private readonly ImmutableDictionary<SemanticId, IBoundTarget> targets;
-    private readonly FunctionCatalogue functions;
     private readonly RuntimeLimits limits;
 
     internal RuntimePlan(
         FederationSnapshot snapshot,
         ImmutableDictionary<SemanticId, IBoundTarget> targets,
-        FunctionCatalogue functions,
         RuntimeLimits limits)
     {
         Snapshot = snapshot;
         this.targets = targets;
-        this.functions = functions;
         this.limits = limits;
     }
 
     public FederationSnapshot Snapshot { get; }
     public string RuntimeVersion => RulesRuntime.RuntimeVersion;
     public string RulesEngineVersion => ZenModel.EngineVersion;
-    public string FunctionCatalogueVersion => functions.Version;
 
     public async Task<EvaluationResult> EvaluateAsync(EvaluationRequest request, CancellationToken cancellationToken = default)
     {
@@ -282,31 +276,6 @@ public sealed record RuntimeLimits
     private static int Positive(int value, string name) => value > 0 ? value : throw new ArgumentOutOfRangeException(name);
 }
 
-public sealed record FunctionCatalogue
-{
-    public FunctionCatalogue(string version, ImmutableArray<IDeclaredFunctionAdapter> adapters)
-    {
-        Version = string.IsNullOrWhiteSpace(version) ? throw new ArgumentException("A function catalogue version is required.", nameof(version)) : version;
-        Adapters = adapters.IsDefault ? [] : adapters;
-        if (Adapters.GroupBy(item => item.Id, StringComparer.Ordinal).Any(group => group.Skip(1).Any()))
-            throw new ArgumentException("Declared function IDs must be unique within a catalogue.", nameof(adapters));
-    }
-    public string Version { get; }
-    public ImmutableArray<IDeclaredFunctionAdapter> Adapters { get; }
-    public static FunctionCatalogue Empty { get; } = new("none/1.0", []);
-}
-
-public interface IDeclaredFunctionAdapter
-{
-    string Id { get; }
-    string Version { get; }
-    ValueTask<DeclaredFunctionResult> InvokeAsync(ImmutableArray<FactValue> arguments, CancellationToken cancellationToken);
-}
-
-public abstract record DeclaredFunctionResult;
-public sealed record DeclaredFunctionValue(FactValue Value) : DeclaredFunctionResult;
-public sealed record DeclaredFunctionFailure(string Code, string SafeCauseCategory) : DeclaredFunctionResult;
-
 public abstract record FactValue;
 public sealed record TruthFactValue(bool Value) : FactValue;
 public sealed record TextFactValue(string Value) : FactValue;
@@ -322,7 +291,7 @@ public sealed record EvaluationConclusion(SemanticId Id, FactValue Value);
 public enum TraceNodeStatus { Determined, Missing, Failed, Skipped }
 public sealed record TraceNode(string Path, SemanticId SemanticId, TraceNodeStatus Status, FactValue? Result);
 public sealed record CanonicalTrace(ImmutableArray<TraceNode> Nodes);
-public enum RuntimeDiagnosticStage { Binding, Request, Evaluation, Function }
+public enum RuntimeDiagnosticStage { Binding, Request, Evaluation }
 public sealed record RuntimeDiagnostic(string Code, RuntimeDiagnosticStage Stage, string Message, string? SemanticId = null);
 
 public abstract record EvaluationResult(FederationSnapshot Snapshot, string RequestId, SemanticId Target);

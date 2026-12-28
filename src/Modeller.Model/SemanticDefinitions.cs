@@ -133,6 +133,10 @@ public sealed record RuleDefinition(
     SemanticDocumentation? Documentation = null)
     : SemanticDefinition(Id, Name, Slug, Documentation);
 
+/// <summary>
+/// The parsed form of a rule. The code generator reads it, and a context package compiles it to JDM.
+/// Nothing in Modeller evaluates it: the rules runtime executes only the compiled JDM.
+/// </summary>
 public abstract record RuleExpression;
 
 public sealed record FactExpression(
@@ -153,6 +157,10 @@ public sealed record DecisionDefinition(
     SemanticDocumentation? Documentation = null)
     : SemanticDefinition(Id, Name, Slug, Documentation);
 
+/// <summary>
+/// The parsed form of a decision table. As with <see cref="RuleExpression"/>, the rules runtime
+/// executes only the JDM that a context package compiles from it.
+/// </summary>
 public sealed record DecisionTable(
     DecisionHitPolicy HitPolicy,
     ImmutableArray<DecisionRow> Rows);

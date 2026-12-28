@@ -107,7 +107,7 @@ public sealed class RulesRuntimeTests
         package = ContextPackageSystem.Load(bytes).Package!;
         var snapshot = ContextPackageSystem.Resolve([bytes], new ContextPackageIdentity(package.AuthoredRevision.Id.ToString(), package.AuthoredRevision.ContextVersion), TestContext.Current.CancellationToken).Snapshot!;
 
-        var binding = RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
+        var binding = RulesRuntime.Bind(snapshot, [package], RuntimeLimits.Default, TestContext.Current.CancellationToken);
 
         Assert.Contains(binding.Diagnostics, diagnostic => diagnostic.Code == "runtime.binding.decision-rows-overlap");
         Assert.Null(binding.Plan);
@@ -174,7 +174,7 @@ public sealed class RulesRuntimeTests
         var (snapshot, package) = LoadChildCare();
 
         var binding = RulesRuntime.Bind(
-            snapshot, [package], FunctionCatalogue.Empty,
+            snapshot, [package],
             new RuntimeLimits(2, 64, 100, 100),
             TestContext.Current.CancellationToken);
 
@@ -246,7 +246,7 @@ public sealed class RulesRuntimeTests
         var (snapshot, package) = LoadChildCare();
 
         var binding = RulesRuntime.Bind(
-            snapshot, [package], FunctionCatalogue.Empty,
+            snapshot, [package],
             new RuntimeLimits(100, 1, 100, 100),
             TestContext.Current.CancellationToken);
 
@@ -319,7 +319,7 @@ public sealed class RulesRuntimeTests
             Packages = [snapshot.Packages[0] with { SemanticDigest = "sha256:altered" }]
         };
 
-        var result = RulesRuntime.Bind(altered, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
+        var result = RulesRuntime.Bind(altered, [package], RuntimeLimits.Default, TestContext.Current.CancellationToken);
 
         Assert.Equal("validation.federation.lock-mismatch", Assert.Single(result.Diagnostics).Code);
         Assert.Null(result.Plan);
@@ -349,7 +349,7 @@ public sealed class RulesRuntimeTests
     private static RuntimePlan BindChildCare(RuntimeLimits? limits = null)
     {
         var (snapshot, package) = LoadChildCare();
-        var binding = RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, limits ?? RuntimeLimits.Default, TestContext.Current.CancellationToken);
+        var binding = RulesRuntime.Bind(snapshot, [package], limits ?? RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.True(binding.IsSuccess);
         return binding.Plan!;
     }
@@ -359,7 +359,7 @@ public sealed class RulesRuntimeTests
         var document = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs-decision-table.context-package.v1.json"));
         var package = ContextPackageSystem.Load(document).Package!;
         var snapshot = ContextPackageSystem.Resolve([document], new ContextPackageIdentity(package.AuthoredRevision.Id.ToString(), package.AuthoredRevision.ContextVersion)).Snapshot!;
-        var binding = RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, limits ?? RuntimeLimits.Default, TestContext.Current.CancellationToken);
+        var binding = RulesRuntime.Bind(snapshot, [package], limits ?? RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.True(binding.IsSuccess);
         return binding.Plan!;
     }
