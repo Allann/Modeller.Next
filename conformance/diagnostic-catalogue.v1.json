@@ -77,6 +77,8 @@
     { "code": "runtime.binding.decision-rows-overlap", "stage": "Binding", "severity": "Error" },
     { "code": "runtime.binding.decision-table-incomplete", "stage": "Binding", "severity": "Error" },
     { "code": "runtime.binding.decision-table-limit", "stage": "Binding", "severity": "Error" },
+    { "code": "runtime.binding.expression-size-exceeded", "stage": "Binding", "severity": "Error" },
+    { "code": "runtime.engine.failed", "stage": "Evaluation", "severity": "Error" },
     { "code": "runtime.decision.no-match", "stage": "Evaluation", "severity": "Error" },
     { "code": "runtime.limit.trace-exceeded", "stage": "Evaluation", "severity": "Error" },
     { "code": "runtime.limit.work-exceeded", "stage": "Evaluation", "severity": "Error" },

@@ -35,3 +35,17 @@ jobs:
 
       - name: Test
         run: dotnet test Modeller.slnx --no-build
+
+  # GoRules Zen is a native library with a separate build for each platform. The job above tests the
+  # Linux build, and this one tests the Windows build.
+  rules-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.400"
+
+      - name: Test the rules runtime
+        run: dotnet test tests/Modeller.Rules.Tests

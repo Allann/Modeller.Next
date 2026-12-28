@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><RootNamespace>Modeller.Rules</RootNamespace></PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Modeller.Rules.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="GoRules.ZenEngine" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Modeller.Contexts/Modeller.Contexts.csproj" />
     <ProjectReference Include="../Modeller.Validation/Modeller.Validation.csproj" />
   </ItemGroup>
