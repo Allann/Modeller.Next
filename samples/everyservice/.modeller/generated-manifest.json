@@ -7,11 +7,11 @@
     },
     "EveryService/Behaviours/CompleteJob.cs": {
       "artifactId": "behaviour:complete-job",
-      "contentDigest": "sha256:febfe4155d92abdecf718fc7bb37549e9b0c7c154008276c0164dccc7b23919e"
+      "contentDigest": "sha256:b40eec58628388a83f7d596e51d6629df6e5a0f4d5d4fb8a2c2efa8b678786d2"
     },
     "EveryService/Behaviours/GrantProfessionalVerification.cs": {
       "artifactId": "behaviour:grant-professional-verification",
-      "contentDigest": "sha256:bc002038e5d2b5ae1e94ed14e1c1aa023519c899361052bba8a8e613636a12ed"
+      "contentDigest": "sha256:7efced4a7b44bd1c8f907abe42327ef1fea9d85d3e636deab3b1500e3fc49940"
     },
     "EveryService/Behaviours/ManageCommunityFeedAndPrivacy.cs": {
       "artifactId": "behaviour:manage-community-feed-and-privacy",
@@ -23,7 +23,7 @@
     },
     "EveryService/Behaviours/ManageCommunityMembership.cs": {
       "artifactId": "behaviour:manage-community-membership",
-      "contentDigest": "sha256:7c418e2dd59cabfe666e85bb41252613401b8d29ccc6da053571dfe957573a12"
+      "contentDigest": "sha256:9951b7f8be606a5f2481847b8f982f654bee6c56e2aa7f432c349475dcdacef2"
     },
     "EveryService/Behaviours/ManageCommunityMembershipLifetime.cs": {
       "artifactId": "behaviour:manage-community-membership-lifetime",
@@ -35,7 +35,7 @@
     },
     "EveryService/Behaviours/ManageMemberContactAndProfile.cs": {
       "artifactId": "behaviour:manage-member-contact-and-profile",
-      "contentDigest": "sha256:9fb5f70fa6cdcbaf3da0e2197d1098e1757781bc487252aaafb2dbc59b54f1bf"
+      "contentDigest": "sha256:0dca9021c3bfa35691b67defbb0884acee5c4bd977b1974127ad578b70c2278d"
     },
     "EveryService/Behaviours/ManageMemberLifetime.cs": {
       "artifactId": "behaviour:manage-member-lifetime",
@@ -43,11 +43,11 @@
     },
     "EveryService/Behaviours/ManageMemberNotificationPreferences.cs": {
       "artifactId": "behaviour:manage-member-notification-preferences",
-      "contentDigest": "sha256:6608d01a257134488508625f55298094bb98d020ec8e3fa3820fb809fff2df29"
+      "contentDigest": "sha256:dfa10afda2c966262be39c128a7fb2ec2d1815dcfac2376da54f5599c5b8b7ee"
     },
     "EveryService/Behaviours/ManageMemberPrivacyAndFeedPreferences.cs": {
       "artifactId": "behaviour:manage-member-privacy-and-feed-preferences",
-      "contentDigest": "sha256:3b99f22f9b43cd2ec55429a3d1fd9555cd58759ab76ce758e50d5df2957cdb85"
+      "contentDigest": "sha256:a2c06e777832361fba4962fcdf6a290a482f2ce53ec60f76e841a366d14269dc"
     },
     "EveryService/Behaviours/ManageProviderOnboarding.cs": {
       "artifactId": "behaviour:manage-provider-onboarding",
@@ -63,7 +63,7 @@
     },
     "EveryService/Behaviours/PublishProviderCapability.cs": {
       "artifactId": "behaviour:publish-provider-capability",
-      "contentDigest": "sha256:f36d89a86bdb7e30bab4ee02c3a24ccdaf34796dcc078753d436e2c9dfd2917f"
+      "contentDigest": "sha256:63e12e578114d7b5c1911f9657e08a353c3189e736b11f93aac14942175ddd90"
     },
     "EveryService/Entities/Business.cs": {
       "artifactId": "entity:business",

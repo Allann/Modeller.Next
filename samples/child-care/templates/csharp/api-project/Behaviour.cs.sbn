@@ -7,7 +7,7 @@ public static class {{ definition.name }}
     public static {{ definition.stage_type }} Apply(
         {{ definition.stage_type }} current,
         {{ definition.facts_type }} facts) =>
-{{ for t in definition.transitions }}        current == {{ definition.stage_type }}.{{ t.source_stage }} && {{ t.guard }}
+{{ if definition.transitions.size == 0 }}        current;{{ end }}{{ for t in definition.transitions }}        current == {{ definition.stage_type }}.{{ t.source_stage }}{{ if t.guard != "" }} && {{ t.guard }}{{ end }}
             ? {{ definition.stage_type }}.{{ t.target_stage }}
             : {{ if for.last }}current;{{ else }}
 {{ end }}{{ end }}
