@@ -329,7 +329,7 @@ end
 
 behaviour Manage community membership
   for "Community membership"
-  requires "Determine community membership"
+  requires "Determine community membership eligibility"
   outcome Community member joined
   end
   event Community membership created

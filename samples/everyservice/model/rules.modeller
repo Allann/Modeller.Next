@@ -38,7 +38,7 @@ rule Determine member activation
   finding "Member contact is valid" missing member.contact-unknown
 end
 
-rule Determine community membership
+rule Determine community membership eligibility
   input "Member is not blocked"
   when all
     fact "Member is not blocked"
