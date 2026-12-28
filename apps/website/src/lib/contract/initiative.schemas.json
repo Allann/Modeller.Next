@@ -1,0 +1,500 @@
+{
+  "AgentAdvisorStatusResponse": {
+    "required": [
+      "available",
+      "model",
+      "requiresApiKey",
+      "freeModel"
+    ],
+    "type": "object",
+    "properties": {
+      "available": {
+        "type": "boolean"
+      },
+      "model": {
+        "type": [
+          "null",
+          "string"
+        ]
+      },
+      "requiresApiKey": {
+        "type": "boolean"
+      },
+      "freeModel": {
+        "type": [
+          "null",
+          "string"
+        ]
+      }
+    }
+  },
+  "AgentInterventionSuggestionDto": {
+    "required": [
+      "type",
+      "description",
+      "rationale"
+    ],
+    "type": "object",
+    "properties": {
+      "type": {
+        "enum": [
+          "Process",
+          "People",
+          "Organisation",
+          "Policy",
+          "Information",
+          "Technology",
+          "Experiment",
+          "NoAction"
+        ],
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "rationale": {
+        "type": "string"
+      }
+    }
+  },
+  "AgentInterventionSuggestionsResponse": {
+    "required": [
+      "suggestions"
+    ],
+    "type": "object",
+    "properties": {
+      "suggestions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AgentInterventionSuggestionDto"
+        }
+      }
+    }
+  },
+  "CreateInitiativeResponseDto": {
+    "required": [
+      "session",
+      "credentials"
+    ],
+    "type": "object",
+    "properties": {
+      "session": {
+        "$ref": "#/components/schemas/InitiativeSessionDto"
+      },
+      "credentials": {
+        "$ref": "#/components/schemas/InitiativeCredentialsDto"
+      }
+    }
+  },
+  "FinalizationDto": {
+    "required": [
+      "status",
+      "markdownSnapshot",
+      "finalizedAt"
+    ],
+    "type": "object",
+    "properties": {
+      "status": {
+        "enum": [
+          "Clean",
+          "WithOpenGateFindings"
+        ],
+        "type": "string"
+      },
+      "markdownSnapshot": {
+        "type": "string"
+      },
+      "finalizedAt": {
+        "type": "string"
+      }
+    }
+  },
+  "GateCheckResultDto": {
+    "required": [
+      "check",
+      "passed",
+      "reason"
+    ],
+    "type": "object",
+    "properties": {
+      "check": {
+        "enum": [
+          "OriginalChangeRequestCaptured",
+          "ProblemStatementDescribesBusinessProblem",
+          "AffectedUsersNamed",
+          "PainPointsAreConcrete",
+          "OutcomesAreObservable",
+          "SuccessCriteriaAreUnderstandable",
+          "NonGoalsAreListed",
+          "ConstraintsAreListed",
+          "AssumptionsAreListed",
+          "OpenQuestionsAreListed",
+          "RisksAreListed",
+          "NoUnresolvedSolutionLedLanguage",
+          "SelectedTechnologyInterventionsHaveRationale",
+          "NoActionWasConsidered"
+        ],
+        "type": "string"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "reason": {
+        "type": "string"
+      }
+    }
+  },
+  "GateEvaluationDto": {
+    "required": [
+      "kind",
+      "results",
+      "recommendedQuestionId",
+      "evaluatedAt",
+      "agentStatus"
+    ],
+    "type": "object",
+    "properties": {
+      "kind": {
+        "enum": [
+          "Discovery",
+          "Shape"
+        ],
+        "type": "string"
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GateCheckResultDto"
+        }
+      },
+      "recommendedQuestionId": {
+        "type": [
+          "null",
+          "string"
+        ]
+      },
+      "evaluatedAt": {
+        "type": "string"
+      },
+      "agentStatus": {
+        "type": "string"
+      }
+    }
+  },
+  "GateOverrideDto": {
+    "required": [
+      "id",
+      "kind",
+      "overrideType",
+      "dismissedFinding",
+      "finalizedFindings",
+      "reason"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "Discovery",
+          "Shape"
+        ],
+        "type": "string"
+      },
+      "overrideType": {
+        "enum": [
+          "Dismissed",
+          "FinalizedAgainstGate"
+        ],
+        "type": "string"
+      },
+      "dismissedFinding": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/components/schemas/GateCheckResultDto"
+          }
+        ]
+      },
+      "finalizedFindings": {
+        "type": [
+          "null",
+          "array"
+        ],
+        "items": {
+          "$ref": "#/components/schemas/GateCheckResultDto"
+        }
+      },
+      "reason": {
+        "type": [
+          "null",
+          "string"
+        ]
+      }
+    }
+  },
+  "InitiativeCredentialsDto": {
+    "required": [
+      "facilitator",
+      "domainExpert"
+    ],
+    "type": "object",
+    "properties": {
+      "facilitator": {
+        "type": "string"
+      },
+      "domainExpert": {
+        "type": "string"
+      }
+    }
+  },
+  "InitiativeErrorResponse": {
+    "required": [
+      "code",
+      "message"
+    ],
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      }
+    }
+  },
+  "InitiativeSessionDto": {
+    "required": [
+      "id",
+      "originalChangeRequest",
+      "participants",
+      "questions",
+      "responses",
+      "selectedInterventions",
+      "gateOverrides",
+      "latestDiscoveryGateEvaluation",
+      "latestShapeGateEvaluation",
+      "finalization"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "originalChangeRequest": {
+        "type": "string"
+      },
+      "participants": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ParticipantDto"
+        }
+      },
+      "questions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/QuestionDto"
+        }
+      },
+      "responses": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ResponseDto"
+        }
+      },
+      "selectedInterventions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SelectedInterventionDto"
+        }
+      },
+      "gateOverrides": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GateOverrideDto"
+        }
+      },
+      "latestDiscoveryGateEvaluation": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/components/schemas/GateEvaluationDto"
+          }
+        ]
+      },
+      "latestShapeGateEvaluation": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/components/schemas/GateEvaluationDto"
+          }
+        ]
+      },
+      "finalization": {
+        "oneOf": [
+          {
+            "type": "null"
+          },
+          {
+            "$ref": "#/components/schemas/FinalizationDto"
+          }
+        ]
+      }
+    }
+  },
+  "ParticipantDto": {
+    "required": [
+      "id",
+      "displayName",
+      "role"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "displayName": {
+        "type": "string"
+      },
+      "role": {
+        "enum": [
+          "Facilitator",
+          "DomainExpert",
+          "Agent"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "QuestionDto": {
+    "required": [
+      "id",
+      "text",
+      "proposedBy",
+      "authorRole",
+      "field",
+      "status"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      },
+      "proposedBy": {
+        "type": "string"
+      },
+      "authorRole": {
+        "enum": [
+          "Facilitator",
+          "DomainExpert",
+          "Agent"
+        ],
+        "type": "string"
+      },
+      "field": {
+        "enum": [
+          "ProblemStatement",
+          "AffectedUsers",
+          "PainPoints",
+          "Outcomes",
+          "SuccessCriteria",
+          "NonGoals",
+          "Constraints",
+          "Assumptions",
+          "OpenQuestions",
+          "Risks"
+        ],
+        "type": "string"
+      },
+      "status": {
+        "enum": [
+          "Proposed",
+          "Sent",
+          "Rejected"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "ResponseDto": {
+    "required": [
+      "id",
+      "questionId",
+      "text",
+      "status"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "questionId": {
+        "type": "string"
+      },
+      "text": {
+        "type": "string"
+      },
+      "status": {
+        "enum": [
+          "Pending",
+          "Accepted"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "SelectedInterventionDto": {
+    "required": [
+      "id",
+      "type",
+      "description",
+      "rationale",
+      "continuesToDesignWorkspace",
+      "designWorkspaceReference"
+    ],
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "type": {
+        "enum": [
+          "Process",
+          "People",
+          "Organisation",
+          "Policy",
+          "Information",
+          "Technology",
+          "Experiment",
+          "NoAction"
+        ],
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "rationale": {
+        "type": "string"
+      },
+      "continuesToDesignWorkspace": {
+        "type": "boolean"
+      },
+      "designWorkspaceReference": {
+        "type": [
+          "null",
+          "string"
+        ]
+      }
+    }
+  }
+}

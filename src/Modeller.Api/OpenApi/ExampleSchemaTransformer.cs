@@ -78,7 +78,7 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
         "Add a subsidised absence reason for pupil-free days.", "Priya Facilitator", "Alex Domain Expert");
 
     private static readonly ProposeQuestionRequestDto SampleProposeQuestionRequest = new(
-        "BusinessStatement", "Does this apply to casual bookings too?");
+        "ProblemStatement", "Does this apply to casual bookings too?");
 
     private static readonly InitiativeCredentialsDto SampleInitiativeCredentials = new(
         "eyJTZXNzaW9uSWQiOiJiNmYxYzhiMC01YTFlLTRjMmEtOWQzZi0yYTdlNmMxZDRmOTAiLCJSb2xlIjowLCJFeHBpcmVzQXRVbml4U2Vjb25kcyI6MTc5MjM3NjAwMH0.c2lnbmF0dXJl",
@@ -88,26 +88,26 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
         "Yes — casual bookings use the same non-chargeable reason.");
 
     private static readonly SelectInterventionRequestDto SampleSelectInterventionRequest = new(
-        "RuleChange", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern.", true);
+        "Technology", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern.", true);
 
     private static readonly LinkDesignWorkspaceRequestDto SampleLinkDesignWorkspaceRequest = new("https://modeller.website/playground#session=abc123");
 
     private static readonly RecordGateEvaluationRequestDto SampleRecordGateEvaluationRequest = new(
-        "Discovery", [new GateCheckResultDto("business-statement-present", true, "A Business Statement was recorded.")]);
+        "Discovery", [new GateCheckResultDto("ProblemStatementDescribesBusinessProblem", true, "The problem statement describes a business problem.")]);
 
     private static readonly DismissGateFindingRequestDto SampleDismissGateFindingRequest = new(
-        "business-statement-present", "Confirmed with the Domain Expert as intentionally deferred.");
+        "ProblemStatementDescribesBusinessProblem", "Confirmed with the Domain Expert as intentionally deferred.");
 
     private static readonly FinalizeRequestDto SampleFinalizeRequest = new("Both gates passed; ready for design.");
 
     private static readonly QuestionDto SampleQuestion = new(
-        SampleQuestionId, "Does this apply to casual bookings too?", SampleParticipantId, "DomainExpert", "BusinessStatement", "Sent");
+        SampleQuestionId, "Does this apply to casual bookings too?", SampleParticipantId, "DomainExpert", "ProblemStatement", "Sent");
 
     private static readonly ResponseDto SampleResponse = new(
         SampleResponseId, SampleQuestionId, "Yes — casual bookings use the same non-chargeable reason.", "Accepted");
 
     private static readonly GateEvaluationDto SampleGateEvaluation = new(
-        "Discovery", [new GateCheckResultDto("business-statement-present", true, "A Business Statement was recorded.")],
+        "Discovery", [new GateCheckResultDto("ProblemStatementDescribesBusinessProblem", true, "The problem statement describes a business problem.")],
         null, DateTimeOffset.Parse("2026-08-20T09:15:00Z"), "HumanOnly");
 
     private static readonly InitiativeSessionDto SampleInitiativeSession = new(
@@ -125,7 +125,7 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
     private static readonly CreateInitiativeResponseDto SampleCreateInitiativeResponse = new(SampleInitiativeSession, SampleInitiativeCredentials);
 
     private static readonly AgentInterventionSuggestionsResponse SampleInterventionSuggestions = new(
-        [new AgentInterventionSuggestionDto("RuleChange", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern.")]);
+        [new AgentInterventionSuggestionDto("Technology", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern.")]);
 
     private static readonly AgentAdvisorStatusResponse SampleAgentAdvisorStatus = new(true, "gpt-4o-mini", false, "gpt-4o-mini");
 
@@ -162,9 +162,9 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
         [typeof(RecordGateEvaluationRequestDto)] = SampleRecordGateEvaluationRequest,
         [typeof(DismissGateFindingRequestDto)] = SampleDismissGateFindingRequest,
         [typeof(FinalizeRequestDto)] = SampleFinalizeRequest,
-        [typeof(GateCheckResultDto)] = new GateCheckResultDto("business-statement-present", true, "A Business Statement was recorded."),
+        [typeof(GateCheckResultDto)] = new GateCheckResultDto("ProblemStatementDescribesBusinessProblem", true, "The problem statement describes a business problem."),
         [typeof(AgentInterventionSuggestionDto)] = new AgentInterventionSuggestionDto(
-            "RuleChange", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern."),
+            "Technology", "Add PupilFreeDay to AbsenceNonChargeableReason.", "Matches the existing Absence pattern."),
         [typeof(AgentInterventionSuggestionsResponse)] = SampleInterventionSuggestions,
         [typeof(AgentAdvisorStatusResponse)] = SampleAgentAdvisorStatus,
         [typeof(InitiativeErrorResponse)] = SampleInitiativeError,

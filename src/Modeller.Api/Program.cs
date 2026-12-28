@@ -22,6 +22,7 @@ builder.Host.UseSerilog((context, loggerConfig) => loggerConfig.ReadFrom.Configu
 builder.Services.AddOpenApi(options =>
 {
     options.AddSchemaTransformer<ExampleSchemaTransformer>();
+    options.AddSchemaTransformer<PermittedValuesSchemaTransformer>();
     options.AddDocumentTransformer<InitiativeCredentialSecuritySchemeTransformer>();
 });
 builder.Services.AddSingleton<WorkspaceAnalysisPipeline>();
