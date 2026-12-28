@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import type { ChildProcess } from 'node:child_process';
 import { test } from 'node:test';
 import { describeServerExit, ServerLifecycle, type ServerExitChoice } from '../../electron/server-lifecycle';
-import { buildServerEnv } from '../../electron/server-supervisor';
+import { buildServerEnv, resolveServerPort } from '../../electron/server-supervisor';
 
 class FakeServer extends EventEmitter {
   readonly stderr = new EventEmitter();
@@ -179,4 +179,9 @@ test('the active workspace wins over the operator setting, which wins over the r
     if (original === undefined) delete process.env.MODELLER_STUDIO_WORKSPACE;
     else process.env.MODELLER_STUDIO_WORKSPACE = original;
   }
+});
+
+test('the server port is 3100 unless MODELLER_STUDIO_PORT names another', () => {
+  assert.equal(resolveServerPort({}), 3100);
+  assert.equal(resolveServerPort({ MODELLER_STUDIO_PORT: '3177' }), 3177);
 });

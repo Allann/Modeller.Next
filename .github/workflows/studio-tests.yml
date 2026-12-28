@@ -1,0 +1,70 @@
+name: Studio tests
+
+# Tests the desktop app before a merge: a push to main builds and publishes the installer
+# (windows-studio-installer.yml). Windows only, like the app itself.
+on:
+  pull_request:
+    paths:
+      - "apps/studio/**"
+      - "samples/child-care/**"
+      - ".github/workflows/studio-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/studio/package-lock.json
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.400"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run types:check
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Build Studio
+        run: npm run build
+
+      - name: Build local Modeller tools
+        run: npm run server:build
+
+      - name: Package the app without an installer
+        run: npm run server:bundle && npm run electron:build && npx electron-builder --win --dir --config electron-builder.json
+
+      - name: Smoke tests
+        run: npm run test:smoke
+        env:
+          MODELLER_STUDIO_EXECUTABLE: ${{ github.workspace }}\apps\studio\packaging\dist\win-unpacked\Modeller Studio.exe
+
+      - name: Upload smoke test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-report
+          path: |
+            apps/studio/playwright-report/
+            apps/studio/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

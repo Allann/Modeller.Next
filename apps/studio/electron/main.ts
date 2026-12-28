@@ -13,6 +13,7 @@ import {
   killServerTree,
   resolveForwardedArgs,
   resolveSecondInstanceWorkspacePath,
+  resolveServerPort,
   spawnServer,
   waitForServerReady,
 } from './server-supervisor';
@@ -24,7 +25,7 @@ import { restrictNavigation } from './navigation-guard';
 import { fetchAppIcon } from './app-icon';
 import { addRecentWorkspace, loadRecentWorkspaces } from './recent-workspaces';
 
-const SERVER_PORT = 3100;
+const SERVER_PORT = resolveServerPort(process.env);
 
 let server: ServerLifecycle | undefined;
 let mainWindow: BrowserWindow | undefined;
