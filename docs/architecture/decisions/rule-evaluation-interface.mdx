@@ -149,7 +149,9 @@ evaluation steps.
 
 Each trace node records its deterministic local path, semantic rule or
 expression ID, status, referenced fact and evidence IDs, result, child steps,
-and any short-circuit or skipped reason. Sensitive values are omitted by default
+and any short-circuit or skipped reason that the runtime can determine. A trace
+never contains a step that neither the rules engine nor Modeller's own checks
+reported. Sensitive values are omitted by default
 and included only under an explicit disclosure policy.
 
 Canonical traces exclude timestamps, durations, random IDs, and
@@ -159,8 +161,8 @@ structurally identical canonical traces.
 
 ### Determinism and ordering
 
-The resolved snapshot, evaluation request, typed facts, evaluator version, and
-declared function versions completely determine the semantic result, findings,
+The resolved snapshot, evaluation request, typed facts, evaluator version, rules
+engine version, and declared function versions completely determine the semantic result, findings,
 diagnostics, evidence references, and canonical trace.
 
 Rules cannot read ambient time, locale, randomness, environment variables,
@@ -177,8 +179,8 @@ operational telemetry.
 ### Cancellation
 
 Every evaluation accepts a caller-provided cancellation signal. Cancellation is
-checked before evaluation and at bounded points between evaluation steps;
-declared function adapters receive and must propagate the same signal.
+checked before evaluation and before the result is published. It cannot interrupt
+a call to the rules engine that has started. Declared function adapters receive and must propagate the same signal.
 
 Cancellation stops scheduling new work and discards per-evaluation state. It
 produces the platform's normal cancellation control flow rather than an

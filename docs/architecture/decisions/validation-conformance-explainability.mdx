@@ -112,8 +112,9 @@ Each fixture may assert:
 - cancellation or expected failure control flow where no semantic result exists.
 
 Expected semantic observations are independently authored and domain-reviewed.
-The reference interpreter and every alternate or generated runtime must match
-them exactly. Differential comparison between runtimes is additional evidence,
+The [rules runtime](/docs/architecture/decisions/rule-source-and-execution) and every
+alternate runtime must match them exactly. Generated rule code must match the
+conclusion for complete facts. Differential comparison between runtimes is additional evidence,
 not an oracle: agreement between two implementations does not excuse both being
 wrong.
 

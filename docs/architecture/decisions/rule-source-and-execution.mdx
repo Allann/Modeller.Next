@@ -1,0 +1,117 @@
+---
+title: Rule source and execution
+description: The .modeller text is the source of a rule, and GoRules Zen executes the JSON Decision Model compiled from it.
+---
+
+Status: **Accepted**, 28 December 2026. Implementation is in progress.
+
+Source: [issue #160](https://github.com/Allann/Modeller.Next/issues/160), part of
+[issue #101](https://github.com/Allann/Modeller.Next/issues/101)
+
+Supersedes: [Canonical rule expressions](/docs/architecture/decisions/canonical-rule-expressions)
+
+## Canonical terms
+
+[Conformance fixture](/docs/concepts/ubiquitous-language#conformance-fixture) ·
+[Context package](/docs/concepts/ubiquitous-language#context-package) ·
+[Decision table](/docs/concepts/ubiquitous-language#decision-table) ·
+[Fact](/docs/concepts/ubiquitous-language#fact) ·
+[Rule](/docs/concepts/ubiquitous-language#rule) ·
+[Runtime plan](/docs/concepts/ubiquitous-language#runtime-plan)
+
+## Context
+
+The earlier decision gave Modeller its own rule interpreter, which defined what
+an expression means. That interpreter does the work of a general rules engine:
+Modeller must extend, test, and maintain it for each new operator. An
+established engine already exists. GoRules Zen is open source (MIT licence), and
+executes decisions stored as JSON Decision Model (JDM) documents.
+
+## Decision
+
+1. **The `.modeller` text is the source of a rule.** People and tools change
+   only this text. Nobody edits JDM.
+2. **Modeller compiles rules and decision tables to JDM.** JDM is the only
+   representation that the rules runtime executes. It is derived, like other
+   compiled output, and never a second source.
+3. **GoRules Zen executes the JDM.** `Modeller.Rules` keeps its
+   [bind-and-evaluate interface](/docs/architecture/decisions/rule-evaluation-interface)
+   and hides Zen completely: callers see no Zen type, handle, or error.
+4. **The code generator uses the parsed rule, not JDM.** Generated C# and Python
+   rules run without Zen.
+5. **Reviewed conformance fixtures decide what is correct.** Neither Zen nor
+   generated code does. If either one differs from a reviewed fixture, it has a
+   defect.
+
+```mermaid
+graph LR
+    Source[.modeller text] --> Parsed[Parsed rule]
+    Parsed --> Jdm[Compiled JDM]
+    Parsed --> Generated[Generated C# and Python]
+    Jdm --> Zen[Rules runtime with Zen]
+    Fixtures[Reviewed conformance fixtures] -. check .-> Zen
+    Fixtures -. check .-> Generated
+```
+
+### What Modeller continues to own
+
+Version 2.1.9 of the C# package was tested on Windows with small examples. The
+results show which work Zen does not do for Modeller:
+
+| Case | Zen 2.1.9 | Modeller must |
+| --- | --- | --- |
+| `true and missing` | Returns an empty result and no error | Report the result as indeterminate, and name the missing fact |
+| All facts of an `and` missing, or a fact with a wrong type | Returns the same kind of error for both | Check fact types before evaluation, and separate the two cases |
+| Decision table with a missing fact | Returns an empty result, the same as when no row matches | Separate the two cases |
+| Hit policy **Unique** | Rejects the document | Reject overlapping and incomplete tables at bind time |
+| Cancellation | Accepts no cancellation token | Check for cancellation before evaluation and before it publishes a result |
+| Work limits | Has a limit for depth, but does not count steps | Limit the size of rules and requests before evaluation |
+| Trace | Has one entry for each node, and names the matched table row | Report only what Zen or its own checks show, and never invent steps |
+
+Modeller also owns stable semantic IDs, finding codes, evidence, disclosure, and
+the evaluation-result contract.
+
+These checks must not become a second interpreter. If Zen cannot meet the result
+contract without one, the work stops and this decision is reviewed. Issue
+[#161](https://github.com/Allann/Modeller.Next/issues/161) contains that check.
+
+### Boundaries
+
+- **Trust.** The runtime executes only JDM that Modeller compiled. A package
+  whose JDM does not agree with its rule definitions is rejected. JDM can
+  contain JavaScript function nodes. `.modeller` rules do not need them, so a
+  package that contains one is rejected.
+- **Versions.** The Zen package is pinned to one exact version. That version is
+  part of the identity of a runtime plan.
+- **Upgrades.** A new Zen version is accepted only when all conformance fixtures
+  pass without changes to their expected results.
+- **Packaging.** The Zen package includes a native library for each platform, of
+  20 to 27 MB. Version 2.1.9 supports Windows x64, and Linux and macOS on x64 and
+  ARM64. It does not support Windows ARM64. Generated applications do not
+  receive this dependency.
+
+## Rejected alternatives
+
+- **Keep the Modeller interpreter as the authority.** Modeller would continue to
+  maintain a general rules engine that adds no domain value.
+- **Make JDM the source that people edit.** This gives access to all Zen
+  features. But rules would leave the `.modeller` language, and the editor,
+  validation, and code generator would have to read a second format. Existing
+  models would need a migration.
+- **Generate rule code from JDM.** The generator would have to translate the Zen
+  expression language to each target language, although the parsed rule already
+  contains the same information in a simpler form.
+
+## Consequences
+
+- The `.modeller` language, the editor, and existing models do not change.
+- A rule has two execution paths: Zen, and generated code. Conformance tests must
+  show that they agree. Generated code accepts only complete facts, so it takes
+  no part in the missing-fact cases.
+- A new expression operator needs a compiler change, a generator change, and
+  fixtures, but no interpreter change.
+- Modeller depends on an external native library, and on its release schedule and
+  platforms.
+- Until the work in #101 is complete, `Modeller.Rules` still contains the earlier
+  interpreter. The [rules-runtime reference](/docs/reference/rules-runtime)
+  describes the implementation as it is now.

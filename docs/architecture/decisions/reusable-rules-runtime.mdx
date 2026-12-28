@@ -90,12 +90,16 @@ being fetched or read implicitly by a function.
 
 ### Alternate runtime implementations
 
-A reference interpreter, generated .NET runtime, and any future execution
-runtime are peer implementations of the complete bind-and-evaluate module
-interface. An alternate runtime is not invoked as an expression adapter from
-inside another runtime.
+The rules runtime executes compiled JDM through GoRules Zen, as
+[Rule source and execution](/docs/architecture/decisions/rule-source-and-execution) decides.
+Zen is an implementation detail behind the bind-and-evaluate interface. Any
+alternate runtime is a peer implementation of that complete interface.
 
-Every implementation consumes the same canonical semantic snapshot, returns the
+Generated C# and Python rules are not runtimes in this sense. They return only a
+conclusion for complete facts, and must agree with the runtime on that
+conclusion.
+
+Every runtime implementation consumes the same canonical semantic snapshot, returns the
 same evaluation-result contract, and must pass shared conformance fixtures for
 conclusions, findings, diagnostics, canonical traces, missing facts,
 cancellation, and deterministic ordering.
@@ -108,10 +112,11 @@ external runtime becomes authoritative over the canonical snapshot.
 ### Resource limits and isolation
 
 Evaluation options may declare deterministic work budgets, including maximum
-evaluation steps, expression depth, collection size, and canonical trace size.
-All conforming runtimes count the same semantic work. Exceeding a budget returns
-a failed result with a stable structured diagnostic and never a domain
-conclusion.
+expression depth, collection size, and canonical trace size. Zen does not count
+evaluation steps, so a budget must be one that Modeller can check itself, before
+or after Zen runs. All conforming runtimes apply the same budgets. Exceeding a
+budget never returns a domain conclusion. It returns a stable structured
+diagnostic.
 
 Wall-clock timeouts, memory ceilings, worker recycling, and process termination
 are operational host-isolation controls. They may cancel or terminate an
@@ -126,8 +131,10 @@ without treating cancellation as an ineligible
 ### Cancellation enforcement
 
 Cancellation is cooperative inside the runtime and declared-function adapters.
-The runtime checks the caller's signal at bounded evaluation points and passes
-that same signal to every declared function. In-process adapters must stop
+The runtime checks the caller's signal before evaluation and before it publishes
+a result. Zen accepts no cancellation signal, so one Zen call runs to its end;
+size limits on rules and requests keep that call short. The runtime passes the
+same signal to every declared function. In-process adapters must stop
 promptly when cancellation is observed; unbounded or uncancellable adapters are
 non-conforming.
 
@@ -139,8 +146,9 @@ and canonical traces from an abandoned evaluation are not published.
 ### Decision-table execution
 
 [Decision](/docs/concepts/ubiquitous-language#decision) tables are canonical
-semantic expressions evaluated within the same rules runtime. They do not
-introduce a separate rules engine, public interface, or adapter seam.
+semantic expressions evaluated within the same rules runtime. Zen executes them
+in the same way as rules, and they do not introduce a separate public interface
+or adapter seam.
 
 Binding may compile a table into an optimized internal representation, but its
 hit policy, semantic row order, missing-information behaviour, findings, and
@@ -182,7 +190,7 @@ with OTEL activity without making the OTEL record authoritative.
 
 Runtime-plan caching is an optional host concern rather than shared mutable
 state inside the rules module. A complete cache key includes the canonical
-semantic snapshot digest, evaluator version, declared-function identities and
+semantic snapshot digest, evaluator and Zen versions, declared-function identities and
 versions, and extension-validator identities and versions.
 
 Hosts may coalesce concurrent binding requests and apply bounded eviction, but

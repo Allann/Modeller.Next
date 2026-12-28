@@ -37,10 +37,14 @@ contains:
 - optional [view definitions](/docs/concepts/ubiquitous-language#view-definition)
   and [layout state](/docs/concepts/ubiquitous-language#layout-state) keyed by
   stable view, projection-element, and semantic IDs;
-- optional source-provenance records keyed by those same IDs; and
+- optional source-provenance records keyed by those same IDs;
+- the JSON Decision Model compiled from its rules and decisions; and
 - explicit import and export declarations.
 
-Semantic documents are authoritative. Layout and source provenance are
+Semantic documents are authoritative. The compiled JSON Decision Model is derived
+from them for [execution](/docs/architecture/decisions/rule-source-and-execution).
+A package whose compiled form does not agree with its definitions is invalid.
+Layout and source provenance are
 non-semantic companions: rearranging a diagram, moving a definition between
 source files, or authoring the same context through another supported syntax
 cannot change domain meaning.
