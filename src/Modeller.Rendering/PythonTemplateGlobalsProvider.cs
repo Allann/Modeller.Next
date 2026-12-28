@@ -106,6 +106,7 @@ public sealed class PythonTemplateGlobalsProvider(
         var functionName = SnakeCaseFromPascal(name);
         var transitions = behaviour.Transitions.Select(transition => new
         {
+            function_name = SnakeCaseFromPascal(ClassName(transition.Source.Name.Value)),
             source_stage = ScreamingSnakeCase(transition.SourceStage.Name.Value),
             target_stage = ScreamingSnakeCase(transition.TargetStage.Name.Value),
             has_guard = transition.GuardRules.Length > 0,

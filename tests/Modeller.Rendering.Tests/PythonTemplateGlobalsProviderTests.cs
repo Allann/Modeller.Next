@@ -42,6 +42,8 @@ public sealed class PythonTemplateGlobalsProviderTests
 
         var transitions = Get<System.Collections.IEnumerable>(definition, "transitions").Cast<object>().ToArray();
         Assert.Equal(2, transitions.Length);
+        Assert.Equal(behaviour.Transitions.Select(transition => PythonTemplateNaming.Identifier(transition.Name.Value)),
+            transitions.Select(transition => Get<string>(transition, "function_name")));
         Assert.Equal("first_guard(facts)", Get<string>(transitions[0], "guard"));
         Assert.Equal("second_guard(facts)", Get<string>(transitions[1], "guard"));
     }

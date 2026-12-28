@@ -21,9 +21,11 @@ engine supports and produces a materially deeper output tree than
   `domain-project/`), plus an endpoint module that evaluates the rule over
   posted facts at `/api/rules/{rule}`. Both files go in the shared `Rules/`
   folder, because more than one behaviour can require the same rule.
-- **behaviour** (per Behaviour): the lifecycle-stage enum and transition
-  function (as in `domain-project/`), plus an endpoint module that applies
-  the transition at `/api/behaviours/{behaviour}`. Both files go in the
+- **behaviour** (per Behaviour): a static class with one method for each
+  transition (as in `domain-project/`), plus an endpoint module with one
+  endpoint for each transition at `/api/behaviours/{behaviour}/{transition}`.
+  The caller selects the transition. If the current stage is not the source
+  stage or the guard is false, the stage does not change. Both files go in the
   feature folder of the entity that the behaviour is declared `for`.
 
 Repositories, command/query handlers, and endpoint modules are registered in
