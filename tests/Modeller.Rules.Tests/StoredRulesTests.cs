@@ -43,6 +43,6 @@ public sealed class StoredRulesTests
         var package = ContextPackageSystem.Load(document).Package!;
         var identity = new ContextPackageIdentity(package.AuthoredRevision.Id.ToString(), package.AuthoredRevision.ContextVersion);
         var snapshot = ContextPackageSystem.Resolve([document], identity, TestContext.Current.CancellationToken).Snapshot!;
-        return RulesRuntime.Bind(snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
+        return RulesRuntime.Bind(snapshot, [package], RuntimeLimits.Default, TestContext.Current.CancellationToken);
     }
 }

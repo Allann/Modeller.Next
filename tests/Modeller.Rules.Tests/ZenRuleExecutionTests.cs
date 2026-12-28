@@ -172,7 +172,7 @@ public sealed class ZenRuleExecutionTests
             ? source.Package
             : source.Package with { CompiledRules = source.Package.CompiledRules.SetItem(SemanticId.Parse(RuleId), storedJdm) };
         var binding = RulesRuntime.Bind(
-            source.Snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
+            source.Snapshot, [package], RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.Empty(binding.Diagnostics);
         return binding.Plan!;
     }

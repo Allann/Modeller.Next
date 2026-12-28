@@ -53,7 +53,8 @@ diagnostics.
 
 `Modeller.Rules` binds validated federation snapshots into immutable runtime
 plans and evaluates typed facts with deterministic results, findings, evidence,
-and canonical traces.
+and canonical traces. GoRules Zen executes the rules, which Modeller compiles from
+the `.modeller` source.
 
 For the complete development experience, open `Modeller.Next.code-workspace` in
 VS Code. Run the `setup`, `docs: dev`, or `verify` tasks from the task picker.

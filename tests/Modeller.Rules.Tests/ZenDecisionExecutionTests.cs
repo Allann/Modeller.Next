@@ -159,7 +159,7 @@ public sealed class ZenDecisionExecutionTests
         var (snapshot, package) = LoadChildCare();
 
         var binding = RulesRuntime.Bind(
-            snapshot, [package], FunctionCatalogue.Empty, new RuntimeLimits(5, 64, 100, 100), TestContext.Current.CancellationToken);
+            snapshot, [package], new RuntimeLimits(5, 64, 100, 100), TestContext.Current.CancellationToken);
 
         Assert.Equal("runtime.binding.decision-size-exceeded", Assert.Single(binding.Diagnostics).Code);
         Assert.Null(binding.Plan);
@@ -233,7 +233,7 @@ public sealed class ZenDecisionExecutionTests
         if (storedJdm is not null)
             package = package with { CompiledRules = package.CompiledRules.SetItem(Decision, storedJdm) };
         var binding = RulesRuntime.Bind(
-            snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
+            snapshot, [package], RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.Empty(binding.Diagnostics);
         return binding.Plan!;
     }

@@ -154,22 +154,27 @@ exchange format from defining Modeller's semantics by accident.
 meaning must remain stable across authoring syntax, generated code, and external
 decision engines.
 
-## Stage 3: Own rule-expression semantics
+## Stage 3: Own rule meaning, not a rules engine
 
-Source expressions compile to a small, versioned, statically typed canonical
-representation. A bounded, pure reference interpreter defines what those
-expressions mean. Generated C# and external decision formats are adapters; they
-must preserve the canonical behaviour.
+Source expressions compile to a small, versioned, statically typed
+representation. Modeller compiles that representation to a JSON Decision Model
+(JDM) document, and GoRules Zen executes the document. The code generator reads
+the typed representation, so generated C# and Python rules run without Zen.
+Reviewed conformance fixtures decide what is correct, not Zen or generated code.
+[Rule source and execution](/docs/architecture/decisions/rule-source-and-execution)
+records this decision.
 
 ```mermaid
 graph LR
     SourceExpression[Source expression] --> Compiler
     Compiler --> ExpressionIR[Typed expression representation]
-    ExpressionIR --> Interpreter[Reference interpreter]
-    ExpressionIR --> CSharp[Generated C# adapter]
-    ExpressionIR --> External[External decision adapter]
-    Facts[Typed facts] --> Interpreter
-    Interpreter --> Conclusion[Explained conclusion]
+    ExpressionIR --> Jdm[Compiled JDM in the context package]
+    ExpressionIR --> Generated[Generated C# and Python]
+    Jdm --> Runtime[Rules runtime with Zen]
+    Facts[Typed facts] --> Runtime
+    Runtime --> Conclusion[Explained conclusion]
+    Fixtures[Reviewed conformance fixtures] -. check .-> Runtime
+    Fixtures -. check .-> Generated
 ```
 
 [Rules](/docs/concepts/ubiquitous-language#rule) evaluate typed
@@ -191,7 +196,7 @@ The [reusable rules runtime](/docs/architecture/decisions/reusable-rules-runtime
 implements the [rule evaluation interface](/docs/architecture/decisions/rule-evaluation-interface).
 Its executable contract is documented in the
 [rules-runtime reference](/docs/reference/rules-runtime).
-It binds a resolved snapshot and deterministic function catalog into an
+It binds a resolved snapshot and the compiled rules of its packages into an
 immutable [runtime plan](/docs/concepts/ubiquitous-language#runtime-plan), then
 exposes one concurrent `Evaluate` operation. Requests carry typed facts and
 [evidence](/docs/concepts/ubiquitous-language#evidence); immutable results
@@ -201,7 +206,7 @@ traces.
 ```mermaid
 flowchart LR
     Snapshot[Resolved snapshot] --> Plan[Immutable runtime plan]
-    Functions[Versioned pure functions] --> Plan
+    CompiledRules[Compiled JDM] --> Plan
     Validators[Versioned validators] --> Plan
     Request[Typed facts and evidence] --> Evaluate[Concurrent evaluation]
     Plan --> Evaluate
@@ -220,8 +225,9 @@ timing so equivalent evaluations remain structurally equal.
 within the same runtime rather than a separate engine. The initial **Unique**
 [hit policy](/docs/concepts/ubiquitous-language#hit-policy) rejects overlapping
 or incomplete tables during binding.
-Alternate interpreters and generated runtimes implement the same complete
-interface and pass common conformance fixtures. Deterministic work budgets
+An alternate runtime implements the same complete interface and passes common
+conformance fixtures. Generated rules return only a conclusion for complete
+facts, and must agree with the runtime on it. Deterministic work budgets
 produce stable failures; host timeouts, process isolation, caching, rendered
 explanations, and OpenTelemetry are operational concerns that cannot change a
 semantic result.
@@ -371,7 +377,8 @@ flowchart LR
     Parse --> Model[Canonical semantic model]
 
     Model --> Rules[Typed rule expressions]
-    Rules --> Explain[Reference evaluation and explanation]
+    Rules --> Jdm[Compiled JDM]
+    Jdm --> Explain[Evaluation with Zen and explanation]
 
     Model --> Projections[Diagram and documentation projections]
     Model --> Expand[Expand pack recipes over matching definitions]
@@ -400,7 +407,7 @@ flowchart LR
     Scenarios --> Fixtures[Versioned conformance fixtures]
     History[Historical compatibility fixtures] --> Fixtures
     Fixtures --> Reference[Reference implementation]
-    Fixtures --> Alternate[Alternate and generated runtimes]
+    Fixtures --> Alternate[Alternate runtimes and generated rules]
     Fixtures --> Adapters[Applicable adapters]
     Reference --> Evidence[Release evidence]
     Alternate --> Evidence

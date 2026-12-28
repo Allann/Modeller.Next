@@ -73,8 +73,8 @@ _Avoid_: Golden implementation output, unit test, runtime snapshot
 
 **Context package**:
 The independently versioned persisted unit owned by one bounded context. It
-contains that context's canonical semantic definitions and explicit imports and
-exports, while layout and source provenance remain non-semantic companions.
+contains that context's canonical semantic definitions, explicit imports and
+exports, and the compiled form of its rules, while layout and source provenance remain non-semantic companions.
 _Avoid_: Project file, deployment package, federation snapshot
 
 **Context version**:
@@ -98,7 +98,8 @@ _Avoid_: Spreadsheet, lookup table, separate rules engine
 **Declared function**:
 A pure, versioned domain calculation referenced explicitly by canonical rule
 meaning when built-in expressions are insufficient. Its adapter receives only
-typed arguments and cancellation and cannot introduce ambient information.
+typed arguments and cancellation and cannot introduce ambient information. The
+rule language does not support declared functions yet.
 _Avoid_: Callback, script, external service
 
 **Diagnostic**:
@@ -305,7 +306,7 @@ _Avoid_: Embedded expression, callback, rule copy
 
 **Runtime plan**:
 An immutable, disposable executable projection derived from a resolved semantic
-snapshot and its relevant runtime versions. It is safe for concurrent reuse but
+snapshot, its compiled rules, and its relevant runtime versions. It is safe for concurrent reuse but
 is never an authoritative model or persisted source definition.
 _Avoid_: Runtime model, compiled source, authoritative executable
 

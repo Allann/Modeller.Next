@@ -173,8 +173,8 @@ as synonyms for a conformance fixture.
 
 The independently versioned persisted unit owned by one
 [bounded context](#bounded-context). It contains that context's canonical
-semantic definitions and explicit imports and exports, while layout and source
-provenance remain non-semantic companions.
+semantic definitions, explicit imports and exports, and the compiled form of its
+rules, while layout and source provenance remain non-semantic companions.
 
 For example, the Child Care ACCS bounded context may be distributed as a context
 package without implying that its diagram layout or source-file arrangement is
@@ -242,7 +242,7 @@ synonyms for a decision table.
 A pure, versioned domain calculation referenced explicitly by canonical
 [rule](#rule) meaning when built-in expressions are insufficient. Its adapter
 receives only typed arguments and cancellation and cannot introduce ambient
-information.
+information. The rule language does not support declared functions yet.
 
 For example, a future Child Care date calculation must receive the relevant
 effective date as a [fact](#fact); it cannot read the host clock.
@@ -732,7 +732,7 @@ See [Configuration resolution](/docs/reference/configuration).
 ### Runtime plan
 
 An immutable, disposable executable projection derived from a resolved semantic
-snapshot and its relevant runtime versions. It is safe for concurrent reuse but
+snapshot, its compiled rules, and its relevant runtime versions. It is safe for concurrent reuse but
 is never an authoritative model or persisted source definition.
 
 For example, one runtime plan may bind the ACCS eligibility rules once and then

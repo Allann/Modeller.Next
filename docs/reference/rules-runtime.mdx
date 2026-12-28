@@ -14,7 +14,6 @@ decides. It exposes one deep two-stage interface:
 RuntimeBindingResult RulesRuntime.Bind(
     FederationSnapshot snapshot,
     IEnumerable<LoadedContextPackage> packages,
-    FunctionCatalogue functions,
     RuntimeLimits limits,
     CancellationToken cancellationToken = default);
 
@@ -133,11 +132,10 @@ semantic results.
 
 ## Declared functions and compatibility
 
-`FunctionCatalogue` is explicitly versioned. Each
-`IDeclaredFunctionAdapter` has a stable ID and version, receives only typed
-arguments and the caller cancellation token, and returns a typed value or safe
-structured failure. Canonical language `1.0` declares no function-call
-expression, so the initial Child Care plan binds the empty `none/1.0` catalogue.
+Language `1.0` has no function-call expression, so the runtime has no function
+interface. The [reusable rules runtime decision](/docs/architecture/decisions/reusable-rules-runtime)
+gives the constraints for [declared functions](/docs/concepts/ubiquitous-language#declared-function)
+if a later language version adds them.
 
 The compatibility matrix records runtime contract `reference/1.0`. The reviewed
 **Eligible** and **Information required** fixtures are executable through the

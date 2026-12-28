@@ -72,6 +72,11 @@ mapping or query an external government system to make the definition valid.
 
 ### Declared-function adapters
 
+This part is not implemented. No rule can call a function, so issue
+[#164](https://github.com/Allann/Modeller.Next/issues/164) removed the unused
+function catalogue from the code. The constraints below apply if the rule
+language adds function calls.
+
 Declared functions use one narrow adapter seam. Each adapter registers under a
 stable function ID and explicit version, accepts only its declared typed
 arguments and the evaluation cancellation signal, and returns either its
