@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as monaco from 'monaco-editor';
 import '@/lib/monaco-worker';
-import { registerModellerLanguages, languageIdForPath } from '@/lib/monaco-languages';
+import { MODELLER_EDITOR_OPTIONS, registerModellerLanguages, languageIdForPath } from '@/lib/monaco-languages';
 import { watchMonacoTheme } from '@/lib/monaco-theme';
 import type { ApiDiagnostic, WorkspaceDocumentDto } from '@/lib/playground/api-client';
 
@@ -89,7 +89,7 @@ export function PlaygroundEditor({
       // React Strict Mode double-invokes this effect before the await settles.
       if (cancelled) return;
       watchMonacoTheme(monaco);
-      editorRef.current = monaco.editor.create(container, { automaticLayout: true, wordBasedSuggestions: 'off' });
+      editorRef.current = monaco.editor.create(container, MODELLER_EDITOR_OPTIONS);
       completion = monaco.languages.registerCompletionItemProvider('modeller-rml', {
         triggerCharacters: [' ', '"'],
         provideCompletionItems: async (model, position, _context, token) => {

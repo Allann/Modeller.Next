@@ -4,7 +4,7 @@
 // in src/lib/lsp/ rather than monaco-languageclient.
 import * as monaco from 'monaco-editor';
 import './monaco-worker';
-import { registerModellerLanguages, languageIdForPath } from './monaco-languages';
+import { MODELLER_EDITOR_OPTIONS, registerModellerLanguages, languageIdForPath } from './monaco-languages';
 import { watchMonacoTheme } from './monaco-theme';
 import { openDocument } from './lsp/session';
 
@@ -33,10 +33,7 @@ export async function startLanguageClient(
   const languageId = languageIdForPath(path);
   const uri = toModelUri(path);
   const model = monaco.editor.createModel(content, languageId, monaco.Uri.parse(uri));
-  // The Modeller language server is the source of truth for suggestions; Monaco's own
-  // buffer-scanning word suggestions would otherwise duplicate the same keywords/symbols
-  // (undeduped, since Monaco merges suggestions across providers without deduping).
-  const editor = monaco.editor.create(container, { model, automaticLayout: true, wordBasedSuggestions: 'off' });
+  const editor = monaco.editor.create(container, { ...MODELLER_EDITOR_OPTIONS, model });
 
   const attached = await openDocument(monaco, languageId, uri, model);
   if (isCancelled()) {
