@@ -5,7 +5,10 @@
   "description": "Public playground for Modeller — flagship model examples, deployed at modeller.website.",
   "scripts": {
     "generate": "node scripts/generate-projections.mjs",
+    "generate:contract": "node scripts/generate-initiative-contract.mjs",
+    "check:contract": "node scripts/generate-initiative-contract.mjs --check",
     "dev": "next dev -p 3200",
+    "prebuild": "npm run check:contract",
     "build": "next build",
     "start": "next start -p 3200",
     "lint": "eslint .",
@@ -19,7 +22,8 @@
     "next": "16.2.12",
     "next-themes": "^0.4.6",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

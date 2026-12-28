@@ -1,3 +1,6 @@
+using Modeller.Api.OpenApi;
+using Modeller.Initiative;
+
 namespace Modeller.Api.Initiative;
 
 public sealed record CreateInitiativeRequest(string OriginalChangeRequest, string FacilitatorName, string DomainExpertName);
@@ -42,7 +45,7 @@ public sealed record DismissGateFindingRequestDto(string Check, string? Reason);
 
 public sealed record FinalizeRequestDto(string? Reason = null);
 
-public sealed record AgentInterventionSuggestionDto(string Type, string Description, string Rationale);
+public sealed record AgentInterventionSuggestionDto([property: PermittedValues(typeof(InterventionType))] string Type, string Description, string Rationale);
 
 public sealed record AgentInterventionSuggestionsResponse(IReadOnlyList<AgentInterventionSuggestionDto> Suggestions);
 
