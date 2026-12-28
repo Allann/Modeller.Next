@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld('modeller', {
     ipcRenderer.on('workspace:open-folder', listener);
     return () => ipcRenderer.removeListener('workspace:open-folder', listener);
   },
+  // The local server is running again after it stopped (see server-lifecycle.ts).
+  onServerRestarted(callback: () => void): () => void {
+    const listener = () => callback();
+    ipcRenderer.on('server:restarted', listener);
+    return () => ipcRenderer.removeListener('server:restarted', listener);
+  },
   detachPanel(kind: PanelKind): void {
     ipcRenderer.send('panel:detach', kind);
   },

@@ -10,6 +10,7 @@ export interface PanelDetachState {
 
 interface ModellerBridge {
   onOpenFolder(callback: (path: string) => void): () => void;
+  onServerRestarted(callback: () => void): () => void;
   requestOpenFolder(): void;
   recordRecentWorkspace(root: string): void;
   detachPanel(kind: PanelKind): void;

@@ -16,6 +16,7 @@ import { getElectronBridge, type PanelDetachState } from '@/lib/electronBridge';
 import { computeDockedRightPanelKeys } from '@/lib/dockedPanels';
 import { resetLanguageSession } from '@/lib/lsp/session';
 import { mergeExternalChangeStatuses, resolveKeepMine, type DocumentStatusEntry } from '@/lib/documentSync';
+import { PendingSaves } from '@/lib/pendingSaves';
 import './workbench.css';
 
 const NO_PANELS_DETACHED: PanelDetachState = { diagram: false, generation: false };
@@ -34,14 +35,14 @@ interface OpenDocument {
   // Set once the poll below observes an on-disk mtime that no longer matches `mtimeMs` — i.e. the
   // file changed outside Studio. Cleared by either reloading from disk or dismissing the prompt.
   externalChangeMtimeMs?: number;
-  // Bumped only by reloadFromDisk, never by the autosave path — MonacoEditor keys on
-  // `${path}:${reloadToken}` (see its render site) so a reload forces the fresh content into a
+  // Bumped only by reloadFromDisk and by a server restart, never by the autosave path —
+  // MonacoEditor keys on `${path}:${reloadToken}` (see its render site) so a reload forces the fresh content into a
   // brand-new editor session. MonacoEditor otherwise only reads `content` once at mount (it's an
   // "uncontrolled" editor that pushes edits out via onChange but never pulls prop changes back in,
   // by design — syncing every keystroke's echoed `content` prop back into the model would fight
   // the user's own cursor position). Keying on `mtimeMs` itself would remount on every autosave
   // too (it changes 500ms after every edit), losing cursor position/undo history constantly —
-  // this counter only moves for an explicit reload.
+  // this counter only moves when a new editor session is really needed.
   reloadToken: number;
 }
 
@@ -58,6 +59,7 @@ export function WorkbenchShell() {
   const [openDocuments, setOpenDocuments] = useState<OpenDocument[]>([]);
   const [activePath, setActivePath] = useState<string | undefined>();
   const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingSaves = useRef(new PendingSaves());
   const [diagramGenerationTab, setDiagramGenerationTab] = useState<DiagramGenerationTab>('diagram');
   const groupElementRef = useRef<HTMLDivElement | null>(null);
   const isWideForGeneration = useElementWidthBreakpoint(groupElementRef, GENERATION_SPLIT_BREAKPOINT_PX);
@@ -95,6 +97,8 @@ export function WorkbenchShell() {
     }
     const loadedRoot = data.root ?? requestedRoot.trim();
     resetLanguageSession();
+    // Paths are relative to the workspace, so an old one must never be saved into the new one.
+    pendingSaves.current.clear();
     setRoot(loadedRoot);
     setSources(data.sources);
     setOpenedFromPackage(data.openedFromPackage ?? false);
@@ -140,23 +144,38 @@ export function WorkbenchShell() {
     }
   };
 
-  const onDocumentChange = (path: string, value: string) => {
-    setOpenDocuments((previous) => previous.map((document) => (document.path === path ? { ...document, content: value } : document)));
-    clearTimeout(saveTimers.current[path]);
-    saveTimers.current[path] = setTimeout(() => {
-      void fetch(`/api/document?path=${encodeURIComponent(path)}`, {
+  const saveDocument = async (path: string, content: string) => {
+    try {
+      const response = await fetch(`/api/document?path=${encodeURIComponent(path)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: value }),
-      })
-        .then((response) => response.json())
-        .then((data: { mtimeMs?: number }) => {
-          if (typeof data.mtimeMs !== 'number') return;
-          setOpenDocuments((previous) => previous.map((document) =>
-            document.path === path ? { ...document, mtimeMs: data.mtimeMs! } : document));
-        });
-    }, 500);
+        body: JSON.stringify({ content }),
+      });
+      const data = (await response.json()) as { mtimeMs?: number };
+      if (typeof data.mtimeMs !== 'number') return;
+      const mtimeMs = data.mtimeMs;
+      pendingSaves.current.confirm(path, content);
+      setOpenDocuments((previous) => previous.map((document) => (document.path === path ? { ...document, mtimeMs } : document)));
+    } catch (error) {
+      // The edit stays in pendingSaves, and is sent again after a server restart.
+      console.error(`Could not save ${path}:`, error);
+    }
   };
+
+  const onDocumentChange = (path: string, value: string) => {
+    setOpenDocuments((previous) => previous.map((document) => (document.path === path ? { ...document, content: value } : document)));
+    pendingSaves.current.record(path, value);
+    clearTimeout(saveTimers.current[path]);
+    saveTimers.current[path] = setTimeout(() => void saveDocument(path, value), 500);
+  };
+
+  // After a server restart (see electron/server-lifecycle.ts): send the edits it could not save, and
+  // replace the editor session, because the language server's connection ended with the old server.
+  useEffect(() => getElectronBridge()?.onServerRestarted(() => {
+    for (const [path, content] of pendingSaves.current.entries()) void saveDocument(path, content);
+    resetLanguageSession();
+    setOpenDocuments((previous) => previous.map((document) => ({ ...document, reloadToken: document.reloadToken + 1 })));
+  }), []);
 
   // Detects a file changed outside Studio (another editor, git, a generator run) while it's open
   // in a tab. Deliberately always flags the conflict rather than silently reloading, even for a
@@ -192,6 +211,8 @@ export function WorkbenchShell() {
   const keepMine = (path: string) => setOpenDocuments((previous) => resolveKeepMine(previous, path));
 
   const reloadFromDisk = (path: string) => {
+    pendingSaves.current.discard(path);
+    clearTimeout(saveTimers.current[path]);
     void fetch(`/api/document?path=${encodeURIComponent(path)}`)
       .then((response) => response.json())
       .then((data: { content: string; mtimeMs: number }) => {

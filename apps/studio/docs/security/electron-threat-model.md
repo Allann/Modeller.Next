@@ -171,13 +171,14 @@ rather than requiring the reader to know Electron's version history.
 **Status: present and narrow — no changes proposed.**
 
 `electron/preload.ts` exposes exactly one object, `window.modeller`, via
-`contextBridge.exposeInMainWorld`, with six methods:
+`contextBridge.exposeInMainWorld`, with these methods:
 
-- `onOpenFolder` / `onPanelDetachState` — subscribe to a main-to-renderer
+- `onOpenFolder` / `onPanelDetachState` / `onServerRestarted` — subscribe to a main-to-renderer
   IPC channel, return an unsubscribe function. No data flows renderer-to-main
   here beyond the fact of subscribing.
 - `detachPanel(kind)`, `requestOpenFolder()`, `recordRecentWorkspace(root)`,
-  `requestPanelDetachState()` — one-way `ipcRenderer.send` calls into
+  `requestPanelDetachState()`, `openGeneratedOutput()`,
+  `openGeneratedSolution()` — one-way `ipcRenderer.send` calls into
   specific, narrow main-process handlers.
 
 None of these expose `ipcRenderer` itself, a generic `invoke`/`send` passthrough,
