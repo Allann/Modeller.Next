@@ -19,6 +19,7 @@ import {
 } from './server-supervisor';
 import { buildApplicationMenu, openFolder, openGeneratedSolution, pushWorkspaceRoot, refreshApplicationMenu, revealGeneratedOutput } from './menu';
 import { closeAllPanelWindows, detachState, isPanelKind, openPanelWindow } from './panel-windows';
+import { restrictNavigation } from './navigation-guard';
 import { fetchAppIcon } from './app-icon';
 import { addRecentWorkspace, loadRecentWorkspaces } from './recent-workspaces';
 
@@ -136,6 +137,7 @@ if (!gotSingleInstanceLock) {
         preload: path.join(__dirname, 'preload.js'),
       },
     });
+    restrictNavigation(mainWindow.webContents, SERVER_PORT);
     mainWindow.on('closed', () => { mainWindow = undefined; });
     Menu.setApplicationMenu(buildApplicationMenu(mainWindow, SERVER_PORT));
     await mainWindow.loadURL(`http://localhost:${SERVER_PORT}`);

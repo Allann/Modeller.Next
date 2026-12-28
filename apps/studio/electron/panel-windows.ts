@@ -8,6 +8,7 @@
 // them automatically if the main window closes, e.g. before before-quit's own explicit
 // closeAllPanelWindows() runs).
 import { BrowserWindow, screen, type NativeImage } from 'electron';
+import { restrictNavigation } from './navigation-guard';
 import { isBoundsVisible, loadPanelWindowState, savePanelWindowBounds } from './panel-window-state';
 
 export type PanelKind = 'diagram' | 'generation';
@@ -96,6 +97,7 @@ export function openPanelWindow(kind: PanelKind, port: number, parentWindow: Bro
     icon,
     webPreferences: { nodeIntegration: false, contextIsolation: true },
   });
+  restrictNavigation(panelWindow.webContents, port);
   if (placement.maximized) panelWindow.maximize();
 
   openPanels.set(kind, panelWindow);
