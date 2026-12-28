@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Modeller.Model;
 
-namespace Modeller.Rules;
+namespace Modeller.Contexts;
 
 /// <summary>
 /// Compiles a rule to a GoRules JSON Decision Model (JDM) document. The document asks two questions,
@@ -13,7 +13,7 @@ internal static class RuleJdmCompiler
     public const string TrueKey = "isTrue";
     public const string FalseKey = "isFalse";
 
-    public static string Compile(RuleDefinition rule)
+    public static JsonObject Compile(RuleDefinition rule)
     {
         var expression = rule.Expression
             ?? throw new ArgumentException("A rule without an expression cannot be compiled.", nameof(rule));

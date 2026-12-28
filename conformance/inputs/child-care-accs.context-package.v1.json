@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "languageVersion": "1.0",
   "context": {
     "id": "0191f6d4-4ea0-7000-8000-000000000001",
@@ -125,5 +125,41 @@
         }
       ]
     }
-  ]
+  ],
+  "executable": {
+    "format": "jdm",
+    "compiler": "modeller-jdm/1",
+    "engine": "zen/2.1.9",
+    "documents": {
+      "0191f6d4-4ea0-7000-8000-000000000008": {
+        "nodes": [
+          {"id": "input", "type": "inputNode", "name": "input"},
+          {
+            "id": "rule",
+            "type": "expressionNode",
+            "name": "rule",
+            "content": {
+              "expressions": [
+                {
+                  "id": "isTrue",
+                  "key": "isTrue",
+                  "value": "(fact_0191f6d44ea070008000000000000006 == true and fact_0191f6d44ea070008000000000000007 == true)"
+                },
+                {
+                  "id": "isFalse",
+                  "key": "isFalse",
+                  "value": "(fact_0191f6d44ea070008000000000000006 == false or fact_0191f6d44ea070008000000000000007 == false)"
+                }
+              ]
+            }
+          },
+          {"id": "output", "type": "outputNode", "name": "output"}
+        ],
+        "edges": [
+          {"id": "input-rule", "type": "edge", "sourceId": "input", "targetId": "rule"},
+          {"id": "rule-output", "type": "edge", "sourceId": "rule", "targetId": "output"}
+        ]
+      }
+    }
+  }
 }

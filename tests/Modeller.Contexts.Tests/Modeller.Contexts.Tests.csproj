@@ -19,6 +19,7 @@
     <None Include="../../conformance/inputs/child-care-accs.context-package.v1.json" Link="Fixtures/child-care-accs.context-package.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../conformance/inputs/child-care-accs-decision-table.context-package.v1.json" Link="Fixtures/child-care-accs-decision-table.context-package.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../conformance/fixtures/child-care/context-package-resolution.v1.json" Link="Fixtures/context-package-resolution.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../conformance/compatibility/child-care-accs-decision-table.schema-1.0.context-package.json" Link="Fixtures/child-care-accs-decision-table.schema-1.0.context-package.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../conformance/compatibility/unknown-future-persistence-schema.v1.json" Link="Fixtures/unknown-future-persistence-schema.v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

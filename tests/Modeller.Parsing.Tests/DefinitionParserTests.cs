@@ -228,6 +228,20 @@ public sealed class DefinitionParserTests
     }
 
     [Fact]
+    public void Parsed_source_gives_a_current_package_with_the_same_digests_each_time()
+    {
+        var source = new SourceDocument("model/accs.modeller", File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs-decision-table.modeller")));
+
+        var packages = Enumerable.Range(0, 2)
+            .Select(_ => DefinitionParser.Parse([source], ParseOptions.Language1, TestContext.Current.CancellationToken).Package!)
+            .ToArray();
+
+        Assert.All(packages, package => Assert.Equal(ContextPackageSystem.CurrentSchemaVersion, package.SchemaVersion));
+        Assert.Equal((packages[0].PackageDigest, packages[0].SemanticDigest), (packages[1].PackageDigest, packages[1].SemanticDigest));
+    }
+
+    [Fact]
     public void Multi_file_Rml_preserves_Booking_data_types_relationships_and_package_round_trip()
     {
         var result = DefinitionParser.Parse([

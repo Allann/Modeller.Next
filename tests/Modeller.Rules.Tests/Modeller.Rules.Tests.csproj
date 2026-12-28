@@ -8,6 +8,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup><None Include="../../conformance/inputs/child-care-accs.context-package.v1.json" Link="Fixtures/child-care-accs.context-package.v1.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><None Include="../../conformance/compatibility/child-care-accs-decision-table.schema-1.0.context-package.json" Link="Fixtures/child-care-accs-decision-table.schema-1.0.context-package.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><None Include="../../conformance/inputs/child-care-accs-decision-table.context-package.v1.json" Link="Fixtures/child-care-accs-decision-table.context-package.v1.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><None Include="../../conformance/fixtures/child-care/accs-eligible.v1.json" Link="Fixtures/accs-eligible.v1.json" CopyToOutputDirectory="PreserveNewest" /><None Include="../../conformance/fixtures/child-care/accs-information-required.v1.json" Link="Fixtures/accs-information-required.v1.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><None Include="../../conformance/fixtures/child-care/accs-decision-table-eligible.v1.json" Link="Fixtures/accs-decision-table-eligible.v1.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>

@@ -3,7 +3,7 @@
   "support": {
     "fixtureSchemas": ["1.0"],
     "conformanceContracts": ["1.0"],
-    "persistenceSchemas": ["1.0"],
+    "persistenceSchemas": ["1.0", "1.1"],
     "contextVersions": ["child-care@1.0.0", "child-care@1.1.0"],
     "runtimeContracts": ["reference/1.0"],
     "projectionVersions": ["reference/1.0"],

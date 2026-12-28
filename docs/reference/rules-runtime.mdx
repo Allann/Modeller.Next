@@ -4,8 +4,9 @@ description: Bind validated federation snapshots and evaluate typed rules with d
 ---
 
 `Modeller.Rules` is the reference implementation of the reusable rules-runtime
-contract. It compiles each rule and decision table to a JSON Decision Model and
-executes it with GoRules Zen, as
+contract. It takes the compiled JSON Decision Model of each rule and decision
+table from the [context package](/docs/reference/context-packages#compiled-rules)
+and executes it with GoRules Zen, as
 [Rule source and execution](/docs/architecture/decisions/rule-source-and-execution)
 decides. It exposes one deep two-stage interface:
 
@@ -27,6 +28,10 @@ checks exact snapshot locks and the limits on expression depth and size, and ret
 immutable [runtime plan](/docs/concepts/ubiquitous-language#runtime-plan) or
 ordered diagnostics. A plan retains no request state and is safe for concurrent
 reuse.
+
+A package of schema `1.0` has no compiled rules. Binding rejects its Rules and
+Decisions with `runtime.binding.compiled-rule-required` until the package is
+migrated.
 
 ## Requests and typed facts
 

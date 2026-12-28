@@ -103,7 +103,7 @@ public sealed class ZenDecisionExecutionTests
     public async Task Every_partial_input_of_a_three_fact_table_gives_the_row_that_all_its_completions_select()
     {
         var decision = ThreeFactTable();
-        var target = new BoundDecision(decision, DecisionJdmCompiler.Compile(decision));
+        var target = new BoundDecision(decision, DecisionJdmCompiler.Compile(decision).ToJsonString());
         var inputs = decision.InputFacts.Select(fact => fact.TargetId).ToArray();
         bool?[] values = [true, false, null];
         var cases = (from a in values from b in values from c in values select new[] { a, b, c }).ToArray();
@@ -132,7 +132,7 @@ public sealed class ZenDecisionExecutionTests
     [InlineData("this is not ( an expression", "[]")]
     public async Task An_engine_failure_gives_a_failed_result_and_no_classification(string matchedRow, string possible)
     {
-        var plan = Bind(_ => ExpressionJdm(matchedRow, possible));
+        var plan = Bind(ExpressionJdm(matchedRow, possible));
 
         var result = await plan.EvaluateAsync(Request(true, true), TestContext.Current.CancellationToken);
 
@@ -144,7 +144,7 @@ public sealed class ZenDecisionExecutionTests
     [Fact]
     public async Task Cancellation_during_a_zen_call_publishes_no_result()
     {
-        var plan = Bind(_ => SlowJdm);
+        var plan = Bind(SlowJdm);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         var evaluation = plan.EvaluateAsync(Request(true, true), cancellation.Token);
@@ -170,7 +170,7 @@ public sealed class ZenDecisionExecutionTests
     {
         var decision = LoadChildCare().Package.AuthoredRevision.Definitions.OfType<DecisionDefinition>().Single();
 
-        var document = JsonNode.Parse(DecisionJdmCompiler.Compile(decision))!;
+        var document = DecisionJdmCompiler.Compile(decision);
 
         var tables = document["nodes"]!.AsArray().Where(node => node!["type"]!.GetValue<string>() == "decisionTableNode").ToArray();
         Assert.Equal(2, tables.Length);
@@ -227,12 +227,13 @@ public sealed class ZenDecisionExecutionTests
             facts.Where(fact => fact.Value is not null).ToImmutableDictionary(fact => fact.Id, fact => (FactValue)new TruthFactValue(fact.Value!.Value)),
             [], TraceLevel.Full, DisclosurePolicy.Public);
 
-    private static RuntimePlan Bind(Func<DecisionDefinition, string>? compileDecision = null)
+    private static RuntimePlan Bind(string? storedJdm = null)
     {
         var (snapshot, package) = LoadChildCare();
+        if (storedJdm is not null)
+            package = package with { CompiledRules = package.CompiledRules.SetItem(Decision, storedJdm) };
         var binding = RulesRuntime.Bind(
-            snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default,
-            JdmCompilers.Default with { Decision = compileDecision ?? DecisionJdmCompiler.Compile }, TestContext.Current.CancellationToken);
+            snapshot, [package], FunctionCatalogue.Empty, RuntimeLimits.Default, TestContext.Current.CancellationToken);
         Assert.Empty(binding.Diagnostics);
         return binding.Plan!;
     }

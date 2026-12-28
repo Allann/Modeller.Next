@@ -48,7 +48,7 @@ public sealed class SemanticValidationTests
             .Select(item => item!.AsObject())
             .Single(definition => definition["kind"]!.GetValue<string>() == "Rule");
         rule["inputFacts"]![0] = "0191f6d4-4ea0-7000-8000-00000000ffff";
-        var package = ContextPackageSystem.Load(JsonSerializer.SerializeToUtf8Bytes(root)).Package!;
+        var package = ContextPackageSystem.Compile(JsonSerializer.SerializeToUtf8Bytes(root)).Package!;
 
         var result = SemanticValidation.Validate(
             ValidationRequest.For(package, ValidationProfile.Canonical),
@@ -77,7 +77,7 @@ public sealed class SemanticValidationTests
             .Select(item => item!.AsObject())
             .Single(definition => definition["kind"]!.GetValue<string>() == "Behaviour");
         behaviour["transitions"]![0]!["outcome"] = "0191f6d4-4ea0-7000-8000-00000000ffff";
-        var package = ContextPackageSystem.Load(JsonSerializer.SerializeToUtf8Bytes(root)).Package!;
+        var package = ContextPackageSystem.Compile(JsonSerializer.SerializeToUtf8Bytes(root)).Package!;
 
         var result = SemanticValidation.Validate(
             ValidationRequest.For(package, ValidationProfile.Canonical),

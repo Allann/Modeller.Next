@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using Modeller.Model;
 
-namespace Modeller.Rules;
+namespace Modeller.Contexts;
 
 /// <summary>
 /// Compiles a decision table to a GoRules JSON Decision Model (JDM) document. The document has two
@@ -15,8 +15,8 @@ internal static class DecisionJdmCompiler
     public const string PossibleKey = "possible";
     public const string RowKey = "row";
 
-    public static string Compile(DecisionDefinition decision) => Jdm.Document(
-        // Binding has already proved that the rows do not overlap, so "first" can find only one row.
+    public static JsonObject Compile(DecisionDefinition decision) => Jdm.Document(
+        // Binding proves that the rows do not overlap, so "first" can find only one row.
         Table(decision, MatchedKey, "first", expected => expected ? "true" : "false"),
         // A missing fact is not equal to true or false in Zen, so it excludes no row.
         Table(decision, PossibleKey, "collect", expected => expected ? "$ != false" : "$ != true"));
@@ -26,7 +26,8 @@ internal static class DecisionJdmCompiler
         {
             ["hitPolicy"] = hitPolicy,
             ["outputPath"] = key,
-            ["inputs"] = new JsonArray([.. decision.InputFacts.Select(fact => Jdm.FactName(fact.TargetId)).Distinct().Select(Column)]),
+            // Persistence can change the order of the input facts, and that must not change the document.
+            ["inputs"] = new JsonArray([.. decision.InputFacts.Select(fact => Jdm.FactName(fact.TargetId)).Distinct().Order(StringComparer.Ordinal).Select(Column)]),
             ["outputs"] = new JsonArray(Column(RowKey)),
             ["rules"] = new JsonArray([.. decision.Table.Rows.Select(row => Row(row, cell))])
         });

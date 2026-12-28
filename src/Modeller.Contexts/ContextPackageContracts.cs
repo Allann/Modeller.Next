@@ -13,6 +13,9 @@ public sealed record LoadedContextPackage(
     string PackageDigest)
 {
     internal ReadOnlyMemory<byte> CanonicalDocument { get; init; }
+
+    /// <summary>The compiled JDM document of each rule and decision. Empty for schema 1.0.</summary>
+    internal ImmutableDictionary<SemanticId, string> CompiledRules { get; init; } = ImmutableDictionary<SemanticId, string>.Empty;
 }
 
 public sealed record ContextPackageDocument(string Name, ReadOnlyMemory<byte> Content);

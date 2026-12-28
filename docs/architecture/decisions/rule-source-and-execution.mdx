@@ -81,6 +81,10 @@ contract without one, the work stops and this decision is reviewed. Issue
   whose JDM does not agree with its rule definitions is rejected. JDM can
   contain JavaScript function nodes. `.modeller` rules do not need them, so a
   package that contains one is rejected.
+- **Storage.** A [context package](/docs/reference/context-packages#compiled-rules)
+  stores the JDM with the rule definitions that it was compiled from, and with
+  the compiler and engine versions. The package digest includes them. The
+  semantic digest does not, because they do not change the meaning of a rule.
 - **Versions.** The Zen package is pinned to one exact version. That version is
   part of the identity of a runtime plan.
 - **Upgrades.** A new Zen version is accepted only when all conformance fixtures

@@ -92,6 +92,7 @@ public sealed class ContextPackageSystemTests
         var second = first.DeepClone().AsObject();
         var definitions = first["definitions"]!.AsArray().Select(item => item!.DeepClone()).ToArray();
         first["definitions"] = new JsonArray(definitions.Take(2).ToArray());
+        first.Remove("executable");
         second["definitions"] = new JsonArray(definitions.Skip(2).ToArray());
 
         var baseline = ContextPackageSystem.Load(Encoding.UTF8.GetBytes(original));
@@ -188,7 +189,7 @@ public sealed class ContextPackageSystemTests
     {
         var document = File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs.context-package.v1.json"))
-            .Replace("\"schemaVersion\": \"1.0\"", "\"schemaVersion\": \"99.0\"", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\": \"1.1\"", "\"schemaVersion\": \"99.0\"", StringComparison.Ordinal);
 
         var result = ContextPackageSystem.Load(Encoding.UTF8.GetBytes(document));
 
@@ -258,7 +259,7 @@ public sealed class ContextPackageSystemTests
     public void Explicit_schema_migration_preserves_meaning_and_the_original_document()
     {
         var current = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs.context-package.v1.json"));
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs-decision-table.schema-1.0.context-package.json"));
         var original = Encoding.UTF8.GetBytes(
             current.Replace("\"schemaVersion\": \"1.0\"", "\"schemaVersion\": \"0.9\"", StringComparison.Ordinal));
         var retainedOriginal = original.ToArray();
@@ -294,8 +295,8 @@ public sealed class ContextPackageSystemTests
         var original = File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs.context-package.v1.json"));
         var duplicate = original.Replace(
-            "\"schemaVersion\": \"1.0\",",
-            "\"schemaVersion\": \"1.0\", \"schemaVersion\": \"1.0\",",
+            "\"schemaVersion\": \"1.1\",",
+            "\"schemaVersion\": \"1.1\", \"schemaVersion\": \"1.1\",",
             StringComparison.Ordinal);
 
         var result = ContextPackageSystem.Load(Encoding.UTF8.GetBytes(duplicate));

@@ -282,7 +282,7 @@ public static partial class DefinitionParser
 
             var root = new JsonObject
             {
-                ["schemaVersion"] = "1.0",
+                ["schemaVersion"] = ContextPackageSystem.CurrentSchemaVersion,
                 ["languageVersion"] = languageVersion,
                 ["context"] = new JsonObject
                 {
@@ -295,7 +295,7 @@ public static partial class DefinitionParser
                 ["exports"] = exports,
                 ["definitions"] = definitions
             };
-            var loaded = ContextPackageSystem.Load(JsonSerializer.SerializeToUtf8Bytes(root));
+            var loaded = ContextPackageSystem.Compile(JsonSerializer.SerializeToUtf8Bytes(root));
             if (!loaded.IsSuccess)
             {
                 return Failure("parse.model.invalid", "Parsed source could not form a canonical authored model.");
