@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as signalR from '@microsoft/signalr';
 import { API_BASE_URL, InitiativeApiError, initiativeApi } from './initiativeApi';
 import type { InitiativeSessionDto } from './initiativeTypes';
@@ -24,7 +24,13 @@ export function useInitiativeSession(id: string, credential: string) {
   const [loading, setLoading] = useState(true);
   const [connectionStatus, setConnectionStatus] = useState<InitiativeConnectionStatus>('connecting');
 
+  // Page load, SignalR events, polling, visibility changes and user actions can all start a fetch
+  // while another is pending. Only the most recently started one may change state, so a slow, older
+  // response (or its error) cannot replace newer data.
+  const latestRequest = useRef(0);
+
   const refetch = useCallback(async () => {
+    const request = ++latestRequest.current;
     if (!credential) {
       setError('Missing session credential — use the link this Initiative gave you.');
       setLoading(false);
@@ -32,12 +38,14 @@ export function useInitiativeSession(id: string, credential: string) {
     }
     try {
       const latest = await initiativeApi.get(id, credential);
+      if (request !== latestRequest.current) return;
       setSession(latest);
       setError(null);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       setError(err instanceof InitiativeApiError ? err.message : 'Could not load this Initiative.');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [id, credential]);
 
