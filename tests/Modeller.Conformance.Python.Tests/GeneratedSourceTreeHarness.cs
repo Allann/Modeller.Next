@@ -97,8 +97,8 @@ public static class GeneratedSourceTreeHarness
             if (selected is null) return GeneratedSourceTreeResult.Failed($"output.scope-invalid:{recipe.Id}");
             foreach (var definition in selected)
             {
-                var name = definition is null ? projectName : capability.NameForPath(definition.Name.Value);
-                var logicalPath = recipe.LogicalPathPattern.Replace("{projectName}", projectName, StringComparison.Ordinal).Replace("{definitionName}", name, StringComparison.Ordinal);
+                if (!OutputPathPattern.TryExpand(recipe.LogicalPathPattern, projectName, definition, package.AuthoredRevision, capability, out var logicalPath))
+                    return GeneratedSourceTreeResult.Failed($"output.path-invalid:{recipe.Id}");
                 var suffix = definition is null ? "context" : definition.Slug.Value;
                 templateDescriptors.Add(new($"{recipe.Id}:{suffix}", recipe.TemplateId, logicalPath, recipe.Owner, template.Digest,
                     definition is null ? [] : [definition.Slug.Value]));

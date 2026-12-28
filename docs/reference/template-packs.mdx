@@ -22,6 +22,20 @@ No recipe or template names **Booking**, **Determine ACCS eligibility**, or
 Validated descriptors feed [generation planning](/docs/reference/generation-plans),
 and pinned template bytes feed [template rendering](/docs/reference/template-rendering).
 
+## Output path tokens
+
+An output recipe's `logicalPath` can contain these tokens:
+
+| Token | Value | Scopes |
+| --- | --- | --- |
+| `{projectName}` | The configured project name | All |
+| `{definitionName}` | The definition's name, or the project name in `context` scope | All |
+| `{entityName}` | The name of the entity that owns the behaviour | `behaviour` only |
+
+Generation fails with `workspace.output.path-invalid` if a recipe uses
+`{entityName}` in a different scope. A rule has no owner entity, because more
+than one behaviour can require it.
+
 ## Manifest identity
 
 Every manifest declares `id`, `packVersion`, `generationContractVersion`,

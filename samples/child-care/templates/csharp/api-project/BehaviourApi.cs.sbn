@@ -1,7 +1,5 @@
-namespace {{ csharp_namespace }}.Apis;
+namespace {{ csharp_namespace }}.Features.{{ definition.entity_name }}Feature;
 
-using {{ csharp_namespace }}.Behaviours;
-using {{ csharp_namespace }}.Entities;
 using {{ csharp_namespace }}.Rules;
 
 public sealed record {{ definition.name }}Request({{ definition.stage_type }} CurrentStage, {{ definition.facts_type }} Facts);

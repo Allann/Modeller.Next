@@ -6,20 +6,25 @@ engine supports and produces a materially deeper output tree than
 `domain-project/`, which makes it useful for realistic generation testing:
 
 - **context** (once): solution, csproj, `Program.cs`, global usings,
-  `appsettings.json`, and the `IEndpointModule` marker interface that
+  `appsettings.json`, `Properties/launchSettings.json` (the API listens on
+  `http://localhost:5000`), and the `IEndpointModule` marker interface that
   `Program.cs` discovers via reflection at startup — no per-entity wiring is
   hand-written, so the project-level templates stay entity-agnostic.
 - **entity** (per Entity): a record with a synthetic `Id`, an
   interface-plus-in-memory repository pair, `Create`/`Update`/`Delete`
   command handlers, `Get`/`List` query handlers, and a Minimal API endpoint
-  module exposing CRUD over `/api/{entity}`.
+  module exposing CRUD over `/api/{entity}`. All five files go in
+  `Features/{entity}/` and share the `Features.{entity}Feature` namespace. The
+  `Feature` suffix prevents a clash between the namespace and the entity type.
 - **enumeration** (per Enumeration): a plain C# enum.
 - **rule** (per Rule): the facts record and evaluator (as in
   `domain-project/`), plus an endpoint module that evaluates the rule over
-  posted facts at `/api/rules/{rule}`.
+  posted facts at `/api/rules/{rule}`. Both files go in the shared `Rules/`
+  folder, because more than one behaviour can require the same rule.
 - **behaviour** (per Behaviour): the lifecycle-stage enum and transition
   function (as in `domain-project/`), plus an endpoint module that applies
-  the transition at `/api/behaviours/{behaviour}`.
+  the transition at `/api/behaviours/{behaviour}`. Both files go in the
+  feature folder of the entity that the behaviour is declared `for`.
 
 Repositories, command/query handlers, and endpoint modules are registered in
 `Program.cs` purely by reflecting over the compiled assembly for naming

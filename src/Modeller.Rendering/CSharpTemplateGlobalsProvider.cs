@@ -121,6 +121,7 @@ public sealed class CSharpTemplateGlobalsProvider(
         {
             kind = "behaviour",
             name = Identifier(behaviour.Source.Name.Value),
+            entity_name = Identifier(behaviour.Entity.Name.Value),
             stage_type = $"{Identifier(behaviour.Entity.Name.Value)}Stage",
             stages = behaviour.Lifecycle.Stages.Select(stage => new { name = Identifier(stage.Name.Value) }).ToArray(),
             transitions,

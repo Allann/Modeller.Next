@@ -1,6 +1,4 @@
-namespace {{ csharp_namespace }}.Apis;
-
-using {{ csharp_namespace }}.Rules;
+namespace {{ csharp_namespace }}.Rules;
 
 public sealed class {{ definition.name }}Api : IEndpointModule
 {

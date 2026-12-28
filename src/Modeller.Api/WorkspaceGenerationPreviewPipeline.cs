@@ -154,10 +154,8 @@ public sealed class WorkspaceGenerationPreviewPipeline(ILogger<WorkspaceGenerati
                 return (new Diagnostic("workspace.output.scope-invalid", $"Output recipe '{recipe.Id}' uses an unsupported scope."), default);
             foreach (var definition in selected)
             {
-                var name = definition is null ? projectName : capability.NameForPath(definition.Name.Value);
-                var logicalPath = recipe.LogicalPathPattern
-                    .Replace("{projectName}", projectName, StringComparison.Ordinal)
-                    .Replace("{definitionName}", name, StringComparison.Ordinal);
+                if (!OutputPathPattern.TryExpand(recipe.LogicalPathPattern, projectName, definition, revision, capability, out var logicalPath))
+                    return (new Diagnostic("workspace.output.path-invalid", "An expanded template-pack output path is invalid."), default);
                 var suffix = definition is null ? "context" : definition.Slug.Value;
                 templateDescriptors.Add(new(
                     $"{recipe.Id}:{suffix}", recipe.TemplateId, logicalPath, recipe.Owner, recipe.TemplateDigest,

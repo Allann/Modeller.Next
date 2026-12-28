@@ -1,4 +1,4 @@
-namespace {{ csharp_namespace }}.Apis;
+namespace {{ csharp_namespace }}.Common;
 
 public interface IEndpointModule
 {
