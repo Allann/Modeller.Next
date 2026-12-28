@@ -28,6 +28,14 @@ export function resolveSecondInstanceWorkspacePath(argv: readonly string[], defa
   return openIndex >= 0 ? forwarded[openIndex + 1] : undefined;
 }
 
+const DEFAULT_SERVER_PORT = 3100;
+
+// MODELLER_STUDIO_PORT lets a second copy of Studio, such as the one the smoke tests start
+// (tests/smoke), run beside an installed Studio that already uses the default port.
+export function resolveServerPort(env: NodeJS.ProcessEnv): number {
+  return env.MODELLER_STUDIO_PORT ? Number(env.MODELLER_STUDIO_PORT) : DEFAULT_SERVER_PORT;
+}
+
 // The env var src/server/workspace.ts's resolveWorkspaceRoot() falls back to (after an explicit
 // `current` workspace and before the hardcoded samples/child-care default) when nothing else names
 // a workspace — see buildServerEnv's `initialWorkspace` for how main.ts feeds Studio's own

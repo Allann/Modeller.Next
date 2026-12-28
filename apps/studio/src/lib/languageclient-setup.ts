@@ -39,22 +39,23 @@ export async function startLanguageClient(
   // while the language server is still connecting (or never connects) must be saved too.
   model.onDidChangeContent(() => onChange(model.getValue()));
 
-  const attached = await openDocument(monaco, languageId, uri, model);
-  if (isCancelled()) {
-    attached.dispose();
+  // A failed connection (the local server has stopped) must not reject: the caller could then never
+  // dispose the model, and a model left behind blocks the next editor for the same document.
+  const attached = await openDocument(monaco, languageId, uri, model).catch((error: unknown) => {
+    console.error(`No language server for ${path}:`, error);
+    return undefined;
+  });
+  const dispose = () => {
+    attached?.dispose();
     editor.dispose();
     model.dispose();
+  };
+  if (isCancelled()) {
+    dispose();
     return undefined;
   }
 
-  return {
-    editor,
-    dispose: () => {
-      attached.dispose();
-      editor.dispose();
-      model.dispose();
-    },
-  };
+  return { editor, dispose };
 }
 
 function toModelUri(path: string): string {
