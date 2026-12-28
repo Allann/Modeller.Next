@@ -50,6 +50,24 @@ test('loads a different local workspace directory without restarting', async ({ 
   await expect(page.getByText('booking.modeller', { exact: true })).not.toBeVisible();
 });
 
+test('checks documents against the newly loaded workspace, not the one Studio started with', async ({ page }) => {
+  // Arrange: the server starts on samples/child-care, then switches to a different workspace.
+  await page.goto('/');
+  await page.getByLabel('Workspace directory path').fill('../../samples/ordering');
+  await page.getByLabel('Workspace directory path').press('Enter');
+  await expect(page.getByText('order.modeller', { exact: true })).toBeVisible();
+  const diagnosticsPublished = page.waitForEvent('websocket').then((socket) =>
+    socket.waitForEvent('framereceived', (frame) => frame.payload.toString().includes('publishDiagnostics')));
+
+  // Act
+  await page.getByText('order.modeller', { exact: true }).click();
+  const diagnosticsFrame = await diagnosticsPublished;
+
+  // Assert: sibling sources came from samples/ordering, so its references resolve.
+  expect(diagnosticsFrame.payload.toString()).toContain('"diagnostics":[]');
+  await expect(page.locator('.squiggly-error')).toHaveCount(0);
+});
+
 test('reports an error and keeps the previous workspace when the directory has no workspace configuration', async ({ page }) => {
   const notAWorkspace = await mkdtemp(path.join(tmpdir(), 'modeller-studio-empty-'));
   try {
