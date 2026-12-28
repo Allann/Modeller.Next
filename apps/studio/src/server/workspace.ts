@@ -43,10 +43,16 @@ export { WorkspacePackageOpenError };
 // The active workspace, switchable at runtime (see setWorkspaceRoot) rather than fixed for the
 // life of the process — a local developer can point Studio at a different sample, or any other
 // workspace directory, without restarting.
-let current: Workspace | undefined;
+//
+// Held on globalThis, not in a module variable: Next bundles the API routes separately from
+// server.ts (which spawns the language server), so this module is loaded twice in one process.
+// With a module variable, POST /api/workspace switched only the routes' copy, and the language
+// server kept checking documents against the workspace Studio started with.
+const activeWorkspaceHolder = globalThis as typeof globalThis & { modellerActiveWorkspace?: Workspace };
 
 export function resolveWorkspaceRoot(): string {
-  if (current) return current.root;
+  const activeWorkspace = activeWorkspaceHolder.modellerActiveWorkspace;
+  if (activeWorkspace) return activeWorkspace.root;
   const configured = process.env.MODELLER_STUDIO_WORKSPACE;
   if (configured) return path.resolve(configured);
   return path.resolve(process.cwd(), '..', '..', 'samples', 'child-care');
@@ -85,15 +91,13 @@ async function readIdeEntryPoint(root: string, config: ModellerConfig): Promise<
 }
 
 export async function loadWorkspace(): Promise<Workspace> {
-  if (current) return current;
+  if (activeWorkspaceHolder.modellerActiveWorkspace) return activeWorkspaceHolder.modellerActiveWorkspace;
   const packagePath = resolveWorkspacePackageArgument();
-  if (packagePath) {
-    const root = await openWorkspacePackage(packagePath);
-    current = { ...(await readWorkspace(root)), openedFromPackage: true };
-    return current;
-  }
-  current = await readWorkspace(resolveWorkspaceRoot());
-  return current;
+  const workspace = packagePath
+    ? { ...(await readWorkspace(await openWorkspacePackage(packagePath))), openedFromPackage: true }
+    : await readWorkspace(resolveWorkspaceRoot());
+  activeWorkspaceHolder.modellerActiveWorkspace = workspace;
+  return workspace;
 }
 
 // Points the active workspace at a different local directory, or at a `.modeller-workspace`
@@ -109,12 +113,12 @@ export async function setWorkspaceRoot(requestedRoot: string): Promise<Workspace
   if (requestedRoot.toLowerCase().endsWith('.modeller-workspace')) {
     const root = await openWorkspacePackage(requestedRoot);
     const workspace = { ...(await readWorkspace(root)), openedFromPackage: true };
-    current = workspace;
+    activeWorkspaceHolder.modellerActiveWorkspace = workspace;
     return workspace;
   }
   const root = path.resolve(requestedRoot);
   const workspace = await readWorkspace(root);
-  current = workspace;
+  activeWorkspaceHolder.modellerActiveWorkspace = workspace;
   return workspace;
 }
 

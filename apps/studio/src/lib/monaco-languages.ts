@@ -19,6 +19,18 @@ const LANGUAGES = [
 // Same source of truth as the basePath itself, so local dev (unset) still resolves from '/'.
 const GRAMMARS_BASE = `${process.env.NEXT_PUBLIC_STUDIO_BASE_PATH ?? ''}/grammars`;
 
+// Shared by every editor that shows Modeller source (local Studio and the playground).
+export const MODELLER_EDITOR_OPTIONS: Monaco.editor.IStandaloneEditorConstructionOptions = {
+  automaticLayout: true,
+  // The Modeller language service is the source of truth for suggestions; Monaco's own
+  // buffer-scanning word suggestions would otherwise duplicate the same keywords/symbols
+  // (undeduped, since Monaco merges suggestions across providers without deduping).
+  wordBasedSuggestions: 'off',
+  // Monaco draws a minimap heading for every line matching the language's folding start marker.
+  // Ours matches nearly every block (behaviour, outcome, transition, ...), so the headings overlap.
+  minimap: { showRegionSectionHeaders: false },
+};
+
 let registered: Promise<void> | undefined;
 
 export function registerModellerLanguages(monaco: typeof Monaco): Promise<void> {
