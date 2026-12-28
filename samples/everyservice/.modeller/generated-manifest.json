@@ -23,7 +23,7 @@
     },
     "EveryService/Behaviours/ManageCommunityMembership.cs": {
       "artifactId": "behaviour:manage-community-membership",
-      "contentDigest": "sha256:9951b7f8be606a5f2481847b8f982f654bee6c56e2aa7f432c349475dcdacef2"
+      "contentDigest": "sha256:6ea7b00ca70df422a94e5c595f0c4bdf4c66ca8a022dbc171f8b24770bcbfdfe"
     },
     "EveryService/Behaviours/ManageCommunityMembershipLifetime.cs": {
       "artifactId": "behaviour:manage-community-membership-lifetime",
@@ -177,13 +177,13 @@
       "artifactId": "rule:determine-community-feed-publication",
       "contentDigest": "sha256:6e9c55378b2c2755e47fb16f4db2e6d17b38294f491036ddd904f8a62bc1ef91"
     },
-    "EveryService/Rules/DetermineCommunityMembership.cs": {
-      "artifactId": "rule:determine-community-membership",
-      "contentDigest": "sha256:0e602f5ab9d5fe3699b5b1c7eae69ae212d920f5bb7aa3d92a93559b0c0eb2c2"
-    },
     "EveryService/Rules/DetermineCommunityMembershipAcceptance.cs": {
       "artifactId": "rule:determine-community-membership-acceptance",
       "contentDigest": "sha256:8f2013e0dc22492ab80f263adc2ec38fcf2a48d7cd3fc0e80e99c79896c1cf1b"
+    },
+    "EveryService/Rules/DetermineCommunityMembershipEligibility.cs": {
+      "artifactId": "rule:determine-community-membership-eligibility",
+      "contentDigest": "sha256:97121ae01229d98fc10b3892ccbc36f9cba79a1c84f20f35b2c9671c1505df1c"
     },
     "EveryService/Rules/DetermineMemberActivation.cs": {
       "artifactId": "rule:determine-member-activation",
