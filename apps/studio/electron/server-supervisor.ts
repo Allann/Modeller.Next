@@ -37,13 +37,17 @@ const INITIAL_WORKSPACE_ENV_VAR = 'MODELLER_STUDIO_WORKSPACE';
 
 // Isolated from spawnServer below purely so this decision is unit-testable without mocking
 // child_process.spawn — see tests/unit/windows-open.test.ts.
-export function buildServerEnv(port: number, initialWorkspace?: string): NodeJS.ProcessEnv {
+//
+// `activeWorkspace` is for a server restarted while Studio is open (see server-lifecycle.ts): it is
+// the workspace the window already shows, so it wins over everything, the operator's value included.
+export function buildServerEnv(port: number, initialWorkspace?: string, activeWorkspace?: string): NodeJS.ProcessEnv {
   return {
     // initialWorkspace is spread in *before* `...process.env`, i.e. it only ever fills a gap — an
     // operator-set MODELLER_STUDIO_WORKSPACE already present in Electron's own environment always
     // wins over "whatever was last opened in the UI".
     ...(initialWorkspace ? { [INITIAL_WORKSPACE_ENV_VAR]: initialWorkspace } : {}),
     ...process.env,
+    ...(activeWorkspace ? { [INITIAL_WORKSPACE_ENV_VAR]: activeWorkspace } : {}),
     ELECTRON_RUN_AS_NODE: '1',
     PORT: String(port),
     // Matches the previous .cmd installer's own `set "NODE_ENV=production"` — the Electron shell
@@ -62,12 +66,21 @@ export function buildServerEnv(port: number, initialWorkspace?: string): NodeJS.
  * to interpret it. The child's process.argv shape matches a plain `node server-dist/server.js
  * <args>` invocation exactly — workspace-package.ts's resolveWorkspacePackageArgument()
  * (process.argv.slice(2)) needs no changes for the file-association open-with path to keep working.
+ *
+ * With an `activeWorkspace`, `forwardedArgs` are left out: a `.modeller-workspace` among them would
+ * take priority inside the server and switch it back to the workspace Studio was launched with.
  */
-export function spawnServer(resourcesPath: string, forwardedArgs: readonly string[], port: number, initialWorkspace?: string): ChildProcess {
+export function spawnServer(
+  resourcesPath: string,
+  forwardedArgs: readonly string[],
+  port: number,
+  initialWorkspace?: string,
+  activeWorkspace?: string,
+): ChildProcess {
   const serverEntry = path.join(resourcesPath, 'server-dist', 'server.js');
-  return spawn(process.execPath, [serverEntry, ...forwardedArgs], {
+  return spawn(process.execPath, [serverEntry, ...(activeWorkspace ? [] : forwardedArgs)], {
     cwd: resourcesPath,
-    env: buildServerEnv(port, initialWorkspace),
+    env: buildServerEnv(port, initialWorkspace, activeWorkspace),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }

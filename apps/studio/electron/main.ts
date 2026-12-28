@@ -9,7 +9,6 @@
 // before-quit tears down the spawned server (and, transitively, the LSP dotnet subprocess it owns).
 import { app, BrowserWindow, Menu, dialog, ipcMain, type NativeImage } from 'electron';
 import path from 'node:path';
-import type { ChildProcess } from 'node:child_process';
 import {
   killServerTree,
   resolveForwardedArgs,
@@ -17,6 +16,8 @@ import {
   spawnServer,
   waitForServerReady,
 } from './server-supervisor';
+import { ServerLifecycle, type ServerExitChoice } from './server-lifecycle';
+import { fetchWorkspaceInfo } from './workspace-client';
 import { buildApplicationMenu, openFolder, openGeneratedSolution, pushWorkspaceRoot, refreshApplicationMenu, revealGeneratedOutput } from './menu';
 import { closeAllPanelWindows, detachState, isPanelKind, openPanelWindow } from './panel-windows';
 import { restrictNavigation } from './navigation-guard';
@@ -25,8 +26,10 @@ import { addRecentWorkspace, loadRecentWorkspaces } from './recent-workspaces';
 
 const SERVER_PORT = 3100;
 
-let serverProcess: ChildProcess | undefined;
+let server: ServerLifecycle | undefined;
 let mainWindow: BrowserWindow | undefined;
+// False while the window has no Studio page, only a blank or connection-error one (see trackStudioPage).
+let isStudioPageOpen = false;
 let appIcon: NativeImage | undefined;
 
 function broadcastPanelDetachState(): void {
@@ -36,6 +39,48 @@ function broadcastPanelDetachState(): void {
   // mainWindow reference itself isn't nulled out until mainWindow's own 'closed' handler runs.
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
   mainWindow.webContents.send('panel:detach-state', detachState());
+}
+
+async function askRestartOrClose(diagnostic: string): Promise<ServerExitChoice> {
+  const options: Electron.MessageBoxOptions = {
+    type: 'error',
+    title: 'Modeller Studio',
+    message: 'The local server stopped',
+    detail: `Studio cannot save, check or generate without it.\n\nRestart keeps your open documents and saves your latest edits. Close ends Studio, and edits that are not saved are lost.\n\n${diagnostic}`,
+    buttons: ['Restart', 'Close'],
+    defaultId: 0,
+    // Escape must not discard unsaved edits, so it is the same as Restart.
+    cancelId: 0,
+    noLink: true,
+  };
+  const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, options) : await dialog.showMessageBox(options);
+  return response === 1 ? 'close' : 'restart';
+}
+
+// Chromium's code for a load that was interrupted by another one, which leaves the open page alone.
+const ERR_ABORTED = -3;
+
+function trackStudioPage(window: BrowserWindow): void {
+  window.webContents.on('did-navigate', () => { isStudioPageOpen = true; });
+  window.webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+    if (isMainFrame && errorCode !== ERR_ABORTED) isStudioPageOpen = false;
+  });
+}
+
+async function loadStudioPage(window: BrowserWindow): Promise<void> {
+  try {
+    await window.loadURL(`http://localhost:${SERVER_PORT}`);
+  } catch (error) {
+    // Expected if the server exits during the load: the Restart dialog follows, then a new load.
+    console.error(error);
+  }
+}
+
+// Never reloads a page that is already open: it holds edits the stopped server could not save.
+function resumeAfterServerRestart(): void {
+  if (!mainWindow) return;
+  if (isStudioPageOpen) mainWindow.webContents.send('server:restarted');
+  else void loadStudioPage(mainWindow);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -83,6 +128,7 @@ if (!gotSingleInstanceLock) {
   // (not merely picked in the dialog) — see recent-workspaces.ts. Rebuilds the menu so File > Open
   // Recent reflects it immediately, since Electron menus don't live-update their submenus.
   ipcMain.on('workspace:record-recent', (_event, root: string) => {
+    if (server) server.activeWorkspace = root;
     addRecentWorkspace(root);
     if (mainWindow) refreshApplicationMenu(mainWindow, SERVER_PORT);
   });
@@ -106,24 +152,34 @@ if (!gotSingleInstanceLock) {
     // nothing more specific already names one: a `.modeller-workspace` file association in
     // forwardedArgs is resolved inside the spawned server itself (workspace-package.ts) and already
     // takes priority over this env-var fallback regardless, so passing it here never fights that.
-    serverProcess = spawnServer(resourcesPath, forwardedArgs, SERVER_PORT, loadRecentWorkspaces()[0]);
-    serverProcess.stderr?.on('data', (chunk: Buffer) => console.error(`[server] ${chunk.toString('utf-8')}`));
-    serverProcess.on('exit', (code) => console.log(`[server] exited with code ${code}`));
+    server = new ServerLifecycle({
+      spawn: (activeWorkspace) => {
+        const child = spawnServer(resourcesPath, forwardedArgs, SERVER_PORT, loadRecentWorkspaces()[0], activeWorkspace);
+        child.stderr?.on('data', (chunk: Buffer) => console.error(`[server] ${chunk.toString('utf-8')}`));
+        child.on('exit', (code) => console.log(`[server] exited with code ${code}`));
+        return child;
+      },
+      waitUntilReady: () => waitForServerReady(SERVER_PORT),
+      kill: killServerTree,
+      askRestartOrClose,
+      onRestarted: resumeAfterServerRestart,
+      quit: () => app.quit(),
+    });
 
     try {
-      await waitForServerReady(SERVER_PORT);
+      await server.start();
     } catch (error) {
       console.error(error);
       // Loading the window against a server that never came up would just show Chromium's own
       // connection-error page — an unhelpful, unbranded dead end. Fail loudly and stop instead.
       dialog.showErrorBox(
         'Modeller Studio failed to start',
-        `The local server did not become ready in time.\n\n${error instanceof Error ? error.message : String(error)}`,
+        `The local server did not become ready.\n\n${error instanceof Error ? error.message : String(error)}`,
       );
-      if (serverProcess.pid) killServerTree(serverProcess.pid);
       app.quit();
       return;
     }
+    server.activeWorkspace = (await fetchWorkspaceInfo(SERVER_PORT))?.root;
     appIcon = await fetchAppIcon(SERVER_PORT);
 
     mainWindow = new BrowserWindow({
@@ -138,14 +194,15 @@ if (!gotSingleInstanceLock) {
       },
     });
     restrictNavigation(mainWindow.webContents, SERVER_PORT);
+    trackStudioPage(mainWindow);
     mainWindow.on('closed', () => { mainWindow = undefined; });
     Menu.setApplicationMenu(buildApplicationMenu(mainWindow, SERVER_PORT));
-    await mainWindow.loadURL(`http://localhost:${SERVER_PORT}`);
+    await loadStudioPage(mainWindow);
   });
 
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
     closeAllPanelWindows();
-    if (serverProcess?.pid) killServerTree(serverProcess.pid);
+    server?.stop();
   });
 }
