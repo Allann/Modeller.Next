@@ -14,7 +14,17 @@ public static class RulesRuntime
         IEnumerable<LoadedContextPackage> packages,
         FunctionCatalogue functions,
         RuntimeLimits limits,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Bind(snapshot, packages, functions, limits, RuleJdmCompiler.Compile, cancellationToken);
+
+    // Tests use their own compiler to make Zen fail or run slowly, which a compiled rule cannot do.
+    internal static RuntimeBindingResult Bind(
+        FederationSnapshot snapshot,
+        IEnumerable<LoadedContextPackage> packages,
+        FunctionCatalogue functions,
+        RuntimeLimits limits,
+        Func<RuleDefinition, string> compileRule,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(packages);
@@ -53,6 +63,14 @@ public static class RulesRuntime
                 "A rule expression exceeds the configured deterministic depth limit.",
                 rule.Id.ToString()));
         }
+        foreach (var rule in rules.Values.Where(rule => rule.Expression is not null && ExpressionSize(rule.Expression) > limits.MaximumSteps))
+        {
+            diagnostics.Add(new RuntimeDiagnostic(
+                "runtime.binding.expression-size-exceeded",
+                RuntimeDiagnosticStage.Binding,
+                "A rule expression exceeds the configured deterministic size limit.",
+                rule.Id.ToString()));
+        }
         foreach (var decision in decisions.Values)
         {
             ValidateDecision(decision, diagnostics);
@@ -62,7 +80,10 @@ public static class RulesRuntime
             .ThenBy(item => item.Code, StringComparer.Ordinal).ToImmutableArray();
         return ordered.Length > 0
             ? new RuntimeBindingResult(null, ordered)
-            : new RuntimeBindingResult(new RuntimePlan(snapshot, rules, decisions, functions, limits), []);
+            : new RuntimeBindingResult(new RuntimePlan(
+                snapshot,
+                rules.ToImmutableDictionary(rule => rule.Key, rule => new BoundRule(rule.Value, compileRule(rule.Value))),
+                rules, decisions, functions, limits), []);
     }
 
     private static void ValidateDecision(DecisionDefinition decision, ImmutableArray<RuntimeDiagnostic>.Builder diagnostics)
@@ -141,10 +162,15 @@ public static class RulesRuntime
         AndExpression group => 1 + group.Operands.Max(ExpressionDepth),
         _ => int.MaxValue
     };
+
+    private static int ExpressionSize(RuleExpression expression) => expression is AndExpression group
+        ? 1 + group.Operands.Sum(ExpressionSize)
+        : 1;
 }
 
 public sealed class RuntimePlan
 {
+    private readonly ImmutableDictionary<SemanticId, BoundRule> boundRules;
     private readonly ImmutableDictionary<SemanticId, RuleDefinition> rules;
     private readonly ImmutableDictionary<SemanticId, DecisionDefinition> decisions;
     private readonly FunctionCatalogue functions;
@@ -152,12 +178,14 @@ public sealed class RuntimePlan
 
     internal RuntimePlan(
         FederationSnapshot snapshot,
+        ImmutableDictionary<SemanticId, BoundRule> boundRules,
         ImmutableDictionary<SemanticId, RuleDefinition> rules,
         ImmutableDictionary<SemanticId, DecisionDefinition> decisions,
         FunctionCatalogue functions,
         RuntimeLimits limits)
     {
         Snapshot = snapshot;
+        this.boundRules = boundRules;
         this.rules = rules;
         this.decisions = decisions;
         this.functions = functions;
@@ -166,9 +194,10 @@ public sealed class RuntimePlan
 
     public FederationSnapshot Snapshot { get; }
     public string RuntimeVersion => RulesRuntime.RuntimeVersion;
+    public string RulesEngineVersion => ZenRule.EngineVersion;
     public string FunctionCatalogueVersion => functions.Version;
 
-    public EvaluationResult Evaluate(EvaluationRequest request, CancellationToken cancellationToken = default)
+    public async Task<EvaluationResult> EvaluateAsync(EvaluationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -206,44 +235,7 @@ public sealed class RuntimePlan
             return EvaluateDecision(request, decision, cancellationToken);
         }
 
-        var boundRule = rule!;
-        var state = new EvaluationState(request, limits, cancellationToken);
-        var evaluated = state.Evaluate(boundRule.Expression!, "rule/and");
-        cancellationToken.ThrowIfCancellationRequested();
-        var trace = state.Trace(boundRule.Id, boundRule.Conclusions[0].Id, evaluated);
-        if (state.LimitExceeded)
-        {
-            return new FailedResult(Snapshot, request.RequestId, request.Target,
-                [new RuntimeDiagnostic(state.LimitCode!, RuntimeDiagnosticStage.Evaluation, "Evaluation exceeded a deterministic runtime limit.", boundRule.Id.ToString())],
-                trace);
-        }
-
-        var rawFindings = state.Findings.Append(new Finding(
-                $"finding-{state.Findings.Count + 1:D4}",
-                evaluated is null ? "evaluation.rule.indeterminate" : "evaluation.rule.determined",
-                evaluated is null ? FindingDisposition.Preventing : FindingDisposition.Supporting,
-                boundRule.Id,
-                [],
-                []))
-            .ToImmutableArray();
-        var evidence = request.Evidence
-            .Where(item => item.FactIds.Any(state.ReferencedFacts.Contains))
-            .Where(item => request.Disclosure == DisclosurePolicy.Audit || item.Sensitivity == EvidenceSensitivity.Public)
-            .OrderBy(item => item.Id, StringComparer.Ordinal)
-            .ToImmutableArray();
-        var permittedEvidenceIds = evidence.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        var findings = rawFindings.Select(item => item with
-        {
-            EvidenceIds = item.EvidenceIds.Where(permittedEvidenceIds.Contains).ToImmutableArray()
-        })
-            .ToImmutableArray();
-        return evaluated is bool value
-            ? new DeterminedResult(
-                Snapshot, request.RequestId, request.Target,
-                new EvaluationConclusion(boundRule.Conclusions[0].Id, new TruthFactValue(value)), findings, evidence, trace)
-            : new IndeterminateResult(
-                Snapshot, request.RequestId, request.Target,
-                state.MissingFacts.OrderBy(id => id.ToString(), StringComparer.Ordinal).ToImmutableArray(), findings, evidence, trace);
+        return await boundRules[request.Target].EvaluateAsync(Snapshot, request, limits, cancellationToken).ConfigureAwait(false);
     }
 
     private EvaluationResult EvaluateDecision(
@@ -361,103 +353,6 @@ public sealed class RuntimePlan
         request.TraceLevel == TraceLevel.None
             ? null
             : new CanonicalTrace([new TraceNode("decision", decisionId, status, null), .. nodes]);
-
-    private sealed class EvaluationState(EvaluationRequest request, RuntimeLimits limits, CancellationToken cancellationToken)
-    {
-        private readonly List<Finding> findings = [];
-        private readonly List<TraceNode> nodes = [];
-        private int steps;
-
-        public IReadOnlyList<Finding> Findings => findings;
-        public HashSet<SemanticId> MissingFacts { get; } = [];
-        public HashSet<SemanticId> ReferencedFacts { get; } = [];
-        public bool LimitExceeded { get; private set; }
-        public string? LimitCode { get; private set; }
-
-        public bool? Evaluate(RuleExpression expression, string path)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (++steps > limits.MaximumSteps)
-            {
-                LimitExceeded = true;
-                LimitCode = "runtime.limit.work-exceeded";
-                return null;
-            }
-
-            return expression switch
-            {
-                FactExpression fact => EvaluateFact(fact, path),
-                AndExpression and => EvaluateAnd(and, path),
-                _ => throw new InvalidOperationException("The bound plan contains an unsupported expression.")
-            };
-        }
-
-        private bool? EvaluateFact(FactExpression expression, string path)
-        {
-            var id = expression.Fact.TargetId;
-            ReferencedFacts.Add(id);
-            if (!request.Facts.TryGetValue(id, out var supplied))
-            {
-                MissingFacts.Add(id);
-                findings.Add(FindingFor(expression.MissingFindingCode ?? "evaluation.fact.missing", FindingDisposition.Preventing, id));
-                AddNode(path, id, TraceNodeStatus.Missing, null);
-                return null;
-            }
-
-            var value = ((TruthFactValue)supplied).Value;
-            var code = value
-                ? expression.TrueFindingCode ?? "evaluation.fact.true"
-                : expression.FalseFindingCode ?? "evaluation.fact.false";
-            findings.Add(FindingFor(code, value ? FindingDisposition.Supporting : FindingDisposition.Preventing, id));
-            AddNode(path, id, TraceNodeStatus.Determined, new TruthFactValue(value));
-            return value;
-        }
-
-        private bool? EvaluateAnd(AndExpression expression, string path)
-        {
-            var missing = false;
-            for (var index = 0; index < expression.Operands.Length; index++)
-            {
-                var value = Evaluate(expression.Operands[index], $"{path}/{index}");
-                if (LimitExceeded) return null;
-                if (value is false) return false;
-                if (value is null) missing = true;
-            }
-
-            return missing ? null : true;
-        }
-
-        private Finding FindingFor(string code, FindingDisposition disposition, SemanticId fact) =>
-            new($"finding-{findings.Count + 1:D4}", code, disposition, request.Target, [fact],
-                request.Evidence.Where(item => item.FactIds.Contains(fact)).Select(item => item.Id).Order(StringComparer.Ordinal).ToImmutableArray());
-
-        private void AddNode(string path, SemanticId semanticId, TraceNodeStatus status, FactValue? value)
-        {
-            if (request.TraceLevel != TraceLevel.Full) return;
-            if (nodes.Count >= limits.MaximumTraceNodes)
-            {
-                LimitExceeded = true;
-                LimitCode = "runtime.limit.trace-exceeded";
-                return;
-            }
-            nodes.Add(new TraceNode(path, semanticId, status, request.Disclosure == DisclosurePolicy.Audit ? value : null));
-        }
-
-        public CanonicalTrace? Trace(SemanticId ruleId, SemanticId? conclusionId = null, bool? result = null)
-        {
-            if (request.TraceLevel == TraceLevel.None) return null;
-            if (conclusionId is not null && request.TraceLevel == TraceLevel.Full)
-            {
-                AddNode(
-                    result is null ? "rule/information-required" : "rule/conclusion",
-                    result is null ? ruleId : conclusionId.Value,
-                    result is null ? TraceNodeStatus.Missing : TraceNodeStatus.Determined,
-                    result is bool value ? new TruthFactValue(value) : null);
-            }
-            var status = LimitExceeded ? TraceNodeStatus.Failed : MissingFacts.Count > 0 ? TraceNodeStatus.Missing : TraceNodeStatus.Determined;
-            return new CanonicalTrace([new TraceNode("rule", ruleId, status, null), .. nodes]);
-        }
-    }
 }
 
 public sealed record RuntimeBindingResult(RuntimePlan? Plan, ImmutableArray<RuntimeDiagnostic> Diagnostics)
@@ -465,6 +360,11 @@ public sealed record RuntimeBindingResult(RuntimePlan? Plan, ImmutableArray<Runt
     public bool IsSuccess => Plan is not null && Diagnostics.IsEmpty;
 }
 
+/// <summary>
+/// Limits that do not depend on the speed of the computer. <see cref="MaximumSteps"/> limits the size of
+/// a rule expression at binding, because Zen does not count steps, and the conditions that a decision
+/// table examines at evaluation.
+/// </summary>
 public sealed record RuntimeLimits
 {
     public RuntimeLimits(int maximumSteps, int maximumExpressionDepth, int maximumCollectionSize, int maximumTraceNodes)

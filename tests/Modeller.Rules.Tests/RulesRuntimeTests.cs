@@ -20,7 +20,7 @@ public sealed class RulesRuntimeTests
     private const string DecisionIneligibleId = "0191f6d4-4ea0-7000-8000-000000000012";
 
     [Fact]
-    public void Sufficient_child_care_facts_determine_eligibility_with_explanation_and_trace()
+    public async Task Sufficient_child_care_facts_determine_eligibility_with_explanation_and_trace()
     {
         var plan = BindChildCare();
         var request = new EvaluationRequest(
@@ -33,7 +33,7 @@ public sealed class RulesRuntimeTests
             TraceLevel.Full,
             DisclosurePolicy.Audit);
 
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal(SemanticId.Parse(EligibleConclusionId), result.Conclusion.Id);
         Assert.Equal(new TruthFactValue(true), result.Conclusion.Value);
@@ -43,7 +43,7 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Unique_child_care_decision_table_selects_the_eligible_classification()
+    public async Task Unique_child_care_decision_table_selects_the_eligible_classification()
     {
         var plan = BindChildCareDecisionTable();
         var request = RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)) with
@@ -51,7 +51,7 @@ public sealed class RulesRuntimeTests
             Target = SemanticId.Parse(EligibilityDecisionId)
         };
 
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal(SemanticId.Parse(DecisionEligibleId), result.Conclusion.Id);
         Assert.Equal(new ClassificationFactValue(SemanticId.Parse(DecisionEligibleId)), result.Conclusion.Value);
@@ -60,12 +60,12 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Decision_table_is_indeterminate_when_missing_evidence_can_change_the_classification()
+    public async Task Decision_table_is_indeterminate_when_missing_evidence_can_change_the_classification()
     {
         var plan = BindChildCareDecisionTable();
         var request = RequestWithFacts((EnrolmentFactId, true)) with { Target = SemanticId.Parse(EligibilityDecisionId) };
 
-        var result = Assert.IsType<IndeterminateResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<IndeterminateResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal([SemanticId.Parse(EvidenceFactId)], result.MissingFacts);
         Assert.Contains(result.Findings, item => item.Code == "accs.supporting-evidence-required");
@@ -73,24 +73,24 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Decision_table_wildcard_does_not_require_irrelevant_evidence()
+    public async Task Decision_table_wildcard_does_not_require_irrelevant_evidence()
     {
         var plan = BindChildCareDecisionTable();
         var request = RequestWithFacts((EnrolmentFactId, false)) with { Target = SemanticId.Parse(EligibilityDecisionId) };
 
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal(SemanticId.Parse(DecisionIneligibleId), result.Conclusion.Id);
         Assert.DoesNotContain(result.Findings.SelectMany(item => item.Facts), id => id == SemanticId.Parse(EvidenceFactId));
     }
 
     [Fact]
-    public void Decision_table_trace_limit_fails_without_publishing_a_classification()
+    public async Task Decision_table_trace_limit_fails_without_publishing_a_classification()
     {
         var plan = BindChildCareDecisionTable(new RuntimeLimits(100, 64, 100, 1));
         var request = RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)) with { Target = SemanticId.Parse(EligibilityDecisionId) };
 
-        var result = Assert.IsType<FailedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<FailedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("runtime.limit.trace-exceeded", Assert.Single(result.Diagnostics).Code);
     }
@@ -122,7 +122,7 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Missing_supporting_information_is_indeterminate_and_never_false_or_null()
+    public async Task Missing_supporting_information_is_indeterminate_and_never_false_or_null()
     {
         var plan = BindChildCare();
         var request = new EvaluationRequest(
@@ -134,7 +134,7 @@ public sealed class RulesRuntimeTests
             TraceLevel.Summary,
             DisclosurePolicy.Public);
 
-        var result = Assert.IsType<IndeterminateResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<IndeterminateResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal([SemanticId.Parse(EvidenceFactId)], result.MissingFacts);
         Assert.Equal("accs.supporting-evidence-required", Assert.Single(result.Findings.Where(item => item.Code == "accs.supporting-evidence-required")).Code);
@@ -142,19 +142,19 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void False_and_missing_is_determined_false_by_short_circuit_reasoning()
+    public async Task False_and_missing_is_determined_false_by_short_circuit_reasoning()
     {
         var plan = BindChildCare();
         var request = RequestWithFacts((EnrolmentFactId, false));
 
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal(new TruthFactValue(false), result.Conclusion.Value);
         Assert.DoesNotContain(result.Findings, item => item.Code == "evaluation.fact.missing");
     }
 
     [Fact]
-    public void Supplied_fact_with_the_wrong_type_is_invalid()
+    public async Task Supplied_fact_with_the_wrong_type_is_invalid()
     {
         var plan = BindChildCare();
         var request = new EvaluationRequest(
@@ -162,30 +162,33 @@ public sealed class RulesRuntimeTests
             ImmutableDictionary<SemanticId, FactValue>.Empty.Add(SemanticId.Parse(EnrolmentFactId), new TextFactValue("true")),
             [], TraceLevel.None, DisclosurePolicy.Public);
 
-        var result = Assert.IsType<InvalidResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<InvalidResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Equal("runtime.request.fact-type-mismatch", Assert.Single(result.Diagnostics).Code);
     }
 
     [Fact]
-    public void Deterministic_work_limit_fails_without_a_partial_conclusion()
+    public void Binding_rejects_an_expression_larger_than_the_deterministic_limit()
     {
-        var plan = BindChildCare(new RuntimeLimits(1, 64, 10_000, 10_000));
+        var (snapshot, package) = LoadChildCare();
 
-        var result = plan.Evaluate(RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)), TestContext.Current.CancellationToken);
+        var binding = RulesRuntime.Bind(
+            snapshot, [package], FunctionCatalogue.Empty,
+            new RuntimeLimits(2, 64, 100, 100),
+            TestContext.Current.CancellationToken);
 
-        var failed = Assert.IsType<FailedResult>(result);
-        Assert.Equal("runtime.limit.work-exceeded", Assert.Single(failed.Diagnostics).Code);
+        Assert.Equal("runtime.binding.expression-size-exceeded", Assert.Single(binding.Diagnostics).Code);
+        Assert.Null(binding.Plan);
     }
 
     [Fact]
-    public void Cancellation_is_control_flow_and_never_an_evaluation_result()
+    public async Task Cancellation_is_control_flow_and_never_an_evaluation_result()
     {
         var plan = BindChildCare();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
-        Assert.Throws<OperationCanceledException>(() => plan.Evaluate(RequestWithFacts((EnrolmentFactId, true)), cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => plan.EvaluateAsync(RequestWithFacts((EnrolmentFactId, true)), cancellation.Token));
     }
 
     [Fact]
@@ -197,7 +200,7 @@ public sealed class RulesRuntimeTests
             : RequestWithFacts((EnrolmentFactId, true))).ToArray();
 
         var results = await Task.WhenAll(requests.Select(request => Task.Run(
-            () => plan.Evaluate(request, TestContext.Current.CancellationToken),
+            () => plan.EvaluateAsync(request, TestContext.Current.CancellationToken),
             TestContext.Current.CancellationToken)));
 
         Assert.Equal(16, results.OfType<DeterminedResult>().Count());
@@ -206,7 +209,7 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Public_disclosure_omits_protected_evidence_without_changing_the_conclusion()
+    public async Task Public_disclosure_omits_protected_evidence_without_changing_the_conclusion()
     {
         var plan = BindChildCare();
         var request = RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)) with
@@ -214,7 +217,7 @@ public sealed class RulesRuntimeTests
             Evidence = [new EvidenceRecord("protected-1", "Supporting document metadata", "case/secret", null, [SemanticId.Parse(EvidenceFactId)], EvidenceSensitivity.Protected)]
         };
 
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(request, TestContext.Current.CancellationToken));
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(request, TestContext.Current.CancellationToken));
 
         Assert.Empty(result.Evidence);
         Assert.All(result.Findings, finding => Assert.Empty(finding.EvidenceIds));
@@ -251,11 +254,11 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Canonical_trace_limit_fails_at_the_same_semantic_step()
+    public async Task Canonical_trace_limit_fails_at_the_same_semantic_step()
     {
         var plan = BindChildCare(new RuntimeLimits(100, 64, 100, 1));
 
-        var result = Assert.IsType<FailedResult>(plan.Evaluate(
+        var result = Assert.IsType<FailedResult>(await plan.EvaluateAsync(
             RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)),
             TestContext.Current.CancellationToken));
 
@@ -263,13 +266,13 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Repeated_evaluations_are_structurally_identical()
+    public async Task Repeated_evaluations_are_structurally_identical()
     {
         var plan = BindChildCare();
         var request = RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true));
 
-        var firstResult = plan.Evaluate(request, TestContext.Current.CancellationToken);
-        var secondResult = plan.Evaluate(request, TestContext.Current.CancellationToken);
+        var firstResult = await plan.EvaluateAsync(request, TestContext.Current.CancellationToken);
+        var secondResult = await plan.EvaluateAsync(request, TestContext.Current.CancellationToken);
         var first = JsonSerializer.SerializeToElement(firstResult, firstResult.GetType());
         var second = JsonSerializer.SerializeToElement(secondResult, secondResult.GetType());
 
@@ -277,13 +280,13 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Trace_level_changes_only_the_trace_projection()
+    public async Task Trace_level_changes_only_the_trace_projection()
     {
         var plan = BindChildCare();
-        var full = Assert.IsType<DeterminedResult>(plan.Evaluate(
+        var full = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(
             RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)),
             TestContext.Current.CancellationToken));
-        var none = Assert.IsType<DeterminedResult>(plan.Evaluate(
+        var none = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(
             RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)) with { TraceLevel = TraceLevel.None },
             TestContext.Current.CancellationToken));
 
@@ -295,10 +298,10 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Summary_trace_is_the_stable_rule_level_projection()
+    public async Task Summary_trace_is_the_stable_rule_level_projection()
     {
         var plan = BindChildCare();
-        var result = Assert.IsType<DeterminedResult>(plan.Evaluate(
+        var result = Assert.IsType<DeterminedResult>(await plan.EvaluateAsync(
             RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)) with { TraceLevel = TraceLevel.Summary },
             TestContext.Current.CancellationToken));
 
@@ -322,11 +325,11 @@ public sealed class RulesRuntimeTests
     }
 
     [Fact]
-    public void Oversized_fact_collection_is_an_invalid_request()
+    public async Task Oversized_fact_collection_is_an_invalid_request()
     {
         var plan = BindChildCare(new RuntimeLimits(100, 64, 1, 100));
 
-        var result = Assert.IsType<InvalidResult>(plan.Evaluate(
+        var result = Assert.IsType<InvalidResult>(await plan.EvaluateAsync(
             RequestWithFacts((EnrolmentFactId, true), (EvidenceFactId, true)),
             TestContext.Current.CancellationToken));
 
@@ -373,11 +376,11 @@ public sealed class RulesRuntimeTests
         public string Capability => "rule-evaluation";
         public string ContractVersion => "1.0";
 
-        public ValueTask<JsonElement> ExecuteAsync(JsonElement input, ConformanceExecutionContext context, CancellationToken cancellationToken)
+        public async ValueTask<JsonElement> ExecuteAsync(JsonElement input, ConformanceExecutionContext context, CancellationToken cancellationToken)
         {
             var facts = input.GetProperty("facts").EnumerateObject().Select(property =>
                 (property.Name == "active-enrolment-exists" ? EnrolmentFactId : EvidenceFactId, property.Value.GetBoolean())).ToArray();
-            var result = BindChildCare().Evaluate(RequestWithFacts(facts), cancellationToken);
+            var result = await BindChildCare().EvaluateAsync(RequestWithFacts(facts), cancellationToken);
             var semanticDigest = result.Snapshot.Packages[0].SemanticDigest;
             object observation = result switch
             {
@@ -405,7 +408,7 @@ public sealed class RulesRuntimeTests
                 },
                 _ => throw new InvalidOperationException("The reviewed ACCS fixture did not produce a domain evaluation result.")
             };
-            return ValueTask.FromResult(JsonSerializer.SerializeToElement(observation));
+            return JsonSerializer.SerializeToElement(observation);
         }
     }
 
@@ -414,20 +417,20 @@ public sealed class RulesRuntimeTests
         public string Capability => "decision-table-evaluation";
         public string ContractVersion => "1.0";
 
-        public ValueTask<JsonElement> ExecuteAsync(JsonElement input, ConformanceExecutionContext context, CancellationToken cancellationToken)
+        public async ValueTask<JsonElement> ExecuteAsync(JsonElement input, ConformanceExecutionContext context, CancellationToken cancellationToken)
         {
             var facts = input.GetProperty("facts").EnumerateObject().Select(property =>
                 (property.Name == "active-enrolment-exists" ? EnrolmentFactId : EvidenceFactId, property.Value.GetBoolean())).ToArray();
             var request = RequestWithFacts(facts) with { Target = SemanticId.Parse(EligibilityDecisionId) };
-            var result = Assert.IsType<DeterminedResult>(BindChildCareDecisionTable().Evaluate(request, cancellationToken));
-            return ValueTask.FromResult(JsonSerializer.SerializeToElement(new
+            var result = Assert.IsType<DeterminedResult>(await BindChildCareDecisionTable().EvaluateAsync(request, cancellationToken));
+            return JsonSerializer.SerializeToElement(new
             {
                 semanticDigest = result.Snapshot.Packages[0].SemanticDigest,
                 status = "Determined",
                 classification = "eligible",
                 findingCodes = result.Findings.Select(item => item.Code),
                 canonicalTrace = new[] { "classify-accs-eligibility", "eligible-with-enrolment-and-evidence", "eligible" }
-            }));
+            });
         }
     }
 }

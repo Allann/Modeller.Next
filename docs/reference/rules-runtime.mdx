@@ -4,7 +4,9 @@ description: Bind validated federation snapshots and evaluate typed rules with d
 ---
 
 `Modeller.Rules` is the reference implementation of the reusable rules-runtime
-contract. It exposes one deep two-stage interface:
+contract. It compiles each rule to a JSON Decision Model and executes it with
+GoRules Zen, as [Rule source and execution](/docs/architecture/decisions/rule-source-and-execution)
+decides. Decision tables still use the earlier Modeller implementation. It exposes one deep two-stage interface:
 
 ```csharp
 RuntimeBindingResult RulesRuntime.Bind(
@@ -14,13 +16,13 @@ RuntimeBindingResult RulesRuntime.Bind(
     RuntimeLimits limits,
     CancellationToken cancellationToken = default);
 
-EvaluationResult RuntimePlan.Evaluate(
+Task<EvaluationResult> RuntimePlan.EvaluateAsync(
     EvaluationRequest request,
     CancellationToken cancellationToken = default);
 ```
 
 Binding reruns core [semantic validation](/docs/reference/semantic-validation),
-checks exact snapshot locks and expression limits, and returns either an
+checks exact snapshot locks and the limits on expression depth and size, and returns either an
 immutable [runtime plan](/docs/concepts/ubiquitous-language#runtime-plan) or
 ordered diagnostics. A plan retains no request state and is safe for concurrent
 reuse.
@@ -56,13 +58,22 @@ The interface represents the four statuses as distinct immutable types:
 | `InvalidResult` | Request or contract diagnostics; no conclusion |
 | `FailedResult` | Expected runtime diagnostics and a safe partial trace; no conclusion |
 
-Cancellation throws normal cancellation control flow and publishes no partial
+Cancellation is checked before evaluation and before the result is published. It
+cannot interrupt a Zen call that has started. It throws normal cancellation control flow and publishes no partial
 [evaluation result](/docs/concepts/ubiquitous-language#evaluation-result).
 Implementation defects are not converted into domain failures.
 
 `false AND missing` is determined false because the missing Fact cannot change
 the conclusion. `true AND missing` is indeterminate. Missing information is
 never converted to false or null.
+
+Zen does not report a missing Fact. Therefore each compiled rule asks Zen two
+questions: is the rule certainly true, and is it certainly false? If both answers
+are no, the result is indeterminate, and it names the missing Facts of the rule.
+
+If Zen reports an error, the result is failed with the diagnostic
+`runtime.engine.failed`. The Zen message is not included, because it can contain
+Fact values.
 
 ## Findings, evidence, and explanations
 
@@ -72,6 +83,10 @@ rule records `accs.active-enrolment-confirmed`,
 `accs.supporting-evidence-required`; the runtime does not infer these from
 names. Findings carry deterministic local identities, dispositions, semantic
 references, and evidence references.
+
+A rule result has a finding for each supplied Fact that the rule uses. It has
+findings for missing Facts only when it is indeterminate. The order of the Facts
+in the rule does not change which findings appear.
 
 Evidence is preserved only when it supports a referenced Fact and the request's
 disclosure policy permits it. Public ACCS results omit protected supporting
@@ -92,13 +107,16 @@ export failure never enter or delay the canonical result.
 
 ## Determinism, limits, and concurrency
 
-Runtime `reference/1.0` orders definitions, diagnostics, findings, evidence, and
+`RuntimePlan.RulesEngineVersion` names the exact Zen version, because another
+version can give other results. Runtime `reference/1.0` orders definitions, diagnostics, findings, evidence, and
 traces semantically. The same immutable plan can evaluate requests concurrently
 without sharing facts, findings, evidence, traces, or cancellation.
 
-`RuntimeLimits` bounds semantic steps, expression depth, request collection
-size, and canonical trace nodes. Work and trace exhaustion produce stable failed
-results at the same semantic step. Oversized request collections are invalid.
+`RuntimeLimits` bounds expression depth, request collection size, and canonical
+trace nodes. `MaximumSteps` bounds the size of a rule expression at binding,
+because Zen does not count steps, and the conditions that a decision table
+examines at evaluation. Trace exhaustion and decision-table work exhaustion
+produce stable failed results. Oversized request collections are invalid.
 Machine-dependent time and memory limits remain host controls rather than
 semantic results.
 
