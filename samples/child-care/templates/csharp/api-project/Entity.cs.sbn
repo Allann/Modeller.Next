@@ -1,4 +1,4 @@
-namespace {{ csharp_namespace }}.Entities;
+namespace {{ csharp_namespace }}.Features.{{ definition.name }}Feature;
 
 {{ if definition.stage_type }}public enum {{ definition.stage_type }}
 {

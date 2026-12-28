@@ -1,7 +1,6 @@
-namespace {{ csharp_namespace }}.Behaviours;
+namespace {{ csharp_namespace }}.Features.{{ definition.entity_name }}Feature;
 
 using {{ csharp_namespace }}.Rules;
-using {{ csharp_namespace }}.Entities;
 
 public static class {{ definition.name }}
 {

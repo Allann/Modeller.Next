@@ -1,6 +1,4 @@
-namespace {{ csharp_namespace }}.Apis;
-
-using {{ csharp_namespace }}.Features.{{ definition.name }}Feature;
+namespace {{ csharp_namespace }}.Features.{{ definition.name }}Feature;
 
 public sealed class {{ definition.name }}Api : IEndpointModule
 {

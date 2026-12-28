@@ -63,6 +63,42 @@ public sealed class GoldenTemplateOutputTests
     }
 
     [Fact]
+    public void CSharp_api_behaviour_template_shares_the_namespace_of_its_entity()
+    {
+        var revision = AccsRevision(out _, out var behaviour, out var entity);
+        var provider = new CSharpTemplateGlobalsProvider(revision, "ChildCare", "ChildCare", "net10.0");
+
+        var entityOutput = Render(TemplatePath("csharp/api-project/Entity.cs.sbn"), provider, Context(revision, entity, "entity.cs"));
+        var behaviourOutput = Render(TemplatePath("csharp/api-project/Behaviour.cs.sbn"), provider, Context(revision, behaviour, "behaviour.cs"));
+
+        Assert.Contains("namespace ChildCare.Features.ACCSDeterminationApplicationFeature;", entityOutput, StringComparison.Ordinal);
+        Assert.Contains("namespace ChildCare.Features.ACCSDeterminationApplicationFeature;", behaviourOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Output_path_places_a_behaviour_in_the_folder_of_its_entity()
+    {
+        var revision = AccsRevision(out _, out var behaviour, out _);
+
+        var expanded = OutputPathPattern.TryExpand("{projectName}/Features/{entityName}/{definitionName}.cs", "ChildCare",
+            behaviour, revision, new CSharpScribanRendererCapability(), out var path);
+
+        Assert.True(expanded);
+        Assert.Equal("ChildCare/Features/ACCSDeterminationApplication/SubmitACCSDeterminationApplication.cs", path);
+    }
+
+    [Fact]
+    public void Output_path_rejects_the_entity_token_for_a_rule_because_no_entity_owns_it()
+    {
+        var revision = AccsRevision(out var rule, out _, out _);
+
+        var expanded = OutputPathPattern.TryExpand("{projectName}/Features/{entityName}/{definitionName}.cs", "ChildCare",
+            rule, revision, new CSharpScribanRendererCapability(), out _);
+
+        Assert.False(expanded);
+    }
+
+    [Fact]
     public void CSharp_api_entity_template_omits_stage_type_when_entity_has_no_lifecycle()
     {
         var revision = AccsRevision(out _, out _, out _);

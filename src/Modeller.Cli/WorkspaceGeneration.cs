@@ -160,11 +160,8 @@ internal static class WorkspaceGeneration
                 return new(new("workspace.output.scope-invalid", $"Output recipe '{recipe.Id}' uses an unsupported scope."), default);
             foreach (var definition in selected)
             {
-                var name = definition is null ? configuration.Parameters.ProjectName : capability.NameForPath(definition.Name.Value);
-                var logicalPath = recipe.LogicalPathPattern
-                    .Replace("{projectName}", configuration.Parameters.ProjectName, StringComparison.Ordinal)
-                    .Replace("{definitionName}", name, StringComparison.Ordinal);
-                if (WorkspaceLoader.Unsafe(logicalPath))
+                if (!OutputPathPattern.TryExpand(recipe.LogicalPathPattern, configuration.Parameters.ProjectName, definition, revision, capability, out var logicalPath)
+                    || WorkspaceLoader.Unsafe(logicalPath))
                     return new(new("workspace.output.path-invalid", "An expanded template-pack output path is invalid."), default);
                 var suffix = definition is null ? "context" : definition.Slug.Value;
                 templateDescriptors.Add(new($"{recipe.Id}:{suffix}", recipe.TemplateId, logicalPath, recipe.Owner, template.Digest,

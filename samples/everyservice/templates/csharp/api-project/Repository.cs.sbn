@@ -1,4 +1,4 @@
-namespace {{ csharp_namespace }}.Repositories;
+namespace {{ csharp_namespace }}.Features.{{ definition.name }}Feature;
 
 public interface I{{ definition.name }}Repository
 {
