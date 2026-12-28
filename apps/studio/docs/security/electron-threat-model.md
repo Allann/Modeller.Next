@@ -27,9 +27,14 @@ disk. The two things that matter for this shell's security are:
 
 ## Findings
 
-### 1. The local server has no origin/CSRF defense — Gap
+### 1. The local server had no origin/CSRF defense — Fixed
 
-**Status: gap, real impact.**
+**Status: fixed (issue #150).** `server.ts` now refuses a request to any
+`/api` route, and any `/lsp` WebSocket, unless it comes from Studio's own page
+(see `src/server/request-origin-guard.ts`). It checks `Host` (against DNS
+rebinding), then `Origin`, `Sec-Fetch-Site` and `Referer`. A client that is not
+a browser and sends none of these headers is still accepted: software that runs
+as the same user already has access to the files. The original finding follows.
 
 `server.ts` binds to `hostname = 'localhost'` in desktop mode (not `0.0.0.0`,
 which is playground-only), so the server is unreachable from other machines
@@ -72,9 +77,12 @@ same-site cookie or a per-launch random token embedded in the page and
 required on state-changing requests is a more thorough alternative if origin
 checks alone feel too easy to spoof from a non-browser HTTP client.
 
-### 2. Renderer navigation and popups are not restricted — Gap
+### 2. Renderer navigation and popups were not restricted — Fixed
 
-**Status: gap.**
+**Status: fixed (issue #151).** Each `BrowserWindow` now calls
+`restrictNavigation` (`electron/navigation-guard.ts`), which blocks navigation
+and redirects to any other origin and denies all new windows. The original
+finding follows.
 
 Neither `main.ts` nor `panel-windows.ts` registers a `will-navigate`
 listener or a `setWindowOpenHandler` on any `BrowserWindow`/`WebContents`.
@@ -217,14 +225,12 @@ mechanical change.
 
 | # | Area | Status |
 |---|------|--------|
-| 1 | Local server origin/CSRF defense | Gap — real impact today |
-| 2 | Renderer navigation / popup restrictions | Gap — defense-in-depth, not yet exploited |
+| 1 | Local server origin/CSRF defense | Fixed (#150) |
+| 2 | Renderer navigation / popup restrictions | Fixed (#151) |
 | 3 | Content-Security-Policy | Present (documented follow-up: nonce-based CSP) |
 | 4 | Process isolation (contextIsolation/nodeIntegration/sandbox) | Present (make `sandbox: true` explicit) |
 | 5 | Preload capability surface | Present, narrow — no changes needed |
 | 6 | Release code signing | Gap — installer unsigned |
 
-Findings 1 and 2 are the ones worth prioritizing: 1 has a concrete exploit
-path with no Electron-specific precondition, and 2 is the gap that would
-turn any future content-injection bug into full preload-bridge access on a
-hostile origin.
+Findings 1 and 2 were the priorities, and both are fixed. Release code signing
+(finding 6) is the remaining gap.

@@ -1,6 +1,7 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import next from 'next';
 import { WebSocketServer } from 'ws';
+import { isProtectedPath, isTrustedRequest } from './src/server/request-origin-guard';
 import { bridgeLanguageServer } from './src/server/ws-bridge';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -16,18 +17,32 @@ const isPlayground = process.env.NEXT_PUBLIC_MODELLER_STUDIO_MODE === 'playgroun
 // pointed at and is never meant to be reachable off-box.
 const hostname = isPlayground ? '0.0.0.0' : 'localhost';
 
+// Checked here, before Next sees the request, so every API route is covered without its own check.
+// A playground deployment has no local API to protect (see playground-guard.ts).
+const isForbidden = (req: IncomingMessage) =>
+  !isPlayground && isProtectedPath(req.url ?? '/') && !isTrustedRequest(req.headers, port);
+
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
   const handleUpgrade = app.getUpgradeHandler();
   const server = createServer((req, res) => {
+    if (isForbidden(req)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'This request did not come from Modeller Studio.' }));
+      return;
+    }
     handle(req, res);
   });
 
   const wss = isPlayground ? undefined : new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (req, socket, head) => {
+    if (isForbidden(req)) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      return;
+    }
     const url = new URL(req.url ?? '/', `http://${hostname}`);
     if (!wss || url.pathname !== '/lsp') {
       // Next's own dev-mode HMR WebSocket (and anything else Next upgrades)
