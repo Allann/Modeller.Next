@@ -3,7 +3,7 @@ import { Inter } from 'next/font/google';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
-import { Analytics } from '@vercel/analytics/next';
+import { WebAnalytics } from '@/components/WebAnalytics';
 import { ProductAnalytics } from '@/components/ProductAnalytics';
 import './globals.css';
 
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
           <SiteFooter />
         </ThemeProvider>
-        <Analytics />
+        <WebAnalytics />
         <ProductAnalytics />
       </body>
     </html>
