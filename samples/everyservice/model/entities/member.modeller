@@ -33,9 +33,6 @@ entity Member
   field Is verified professional
     type boolean
   end
-  field Is Testing
-    type boolean
-  end
   field Connections hidden
     type boolean
   end

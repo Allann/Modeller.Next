@@ -202,6 +202,24 @@ public sealed class CliApplicationTests
         Assert.Equal(0, second.WriteCount);
     }
 
+    public static TheoryData<string> SampleWorkspaces() => new(
+        Directory.EnumerateDirectories(SamplesRoot)
+            .Where(sample => File.Exists(Path.Combine(sample, ".modeller", "config.json")))
+            .Select(sample => Path.GetFileName(sample)));
+
+    [Theory]
+    [MemberData(nameof(SampleWorkspaces))]
+    public async Task Generate_workspace_accepts_each_repository_sample(string sample)
+    {
+        var host = new RecordingCliHost(await RepositorySampleFiles(sample));
+
+        var exit = await CliApplication.RunAsync(
+            ["generate", "--workspace", $"samples/{sample}", "--dry-run"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+    }
+
     [Fact]
     public async Task Generate_workspace_projects_changed_semantics_through_the_same_template()
     {
@@ -585,6 +603,26 @@ public sealed class CliApplicationTests
 
     private static async Task<string> ChildCareSource() => await File.ReadAllTextAsync(
         Path.Combine(AppContext.BaseDirectory, "Fixtures", "child-care-accs.modeller"), TestContext.Current.CancellationToken);
+
+    private static readonly string SamplesRoot =
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../samples"));
+
+    /// <summary>Reads the committed inputs of a sample workspace. It ignores generated output.</summary>
+    private static async Task<Dictionary<string, string>> RepositorySampleFiles(string sample)
+    {
+        var root = Path.Combine(SamplesRoot, sample);
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var folder in new[] { ".modeller", "model", "templates" })
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories))
+            {
+                if (Path.GetFileName(file) == "generated-manifest.json") continue;
+                var path = $"samples/{sample}/{Path.GetRelativePath(root, file).Replace('\\', '/')}";
+                files[path] = await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken);
+            }
+        }
+        return files;
+    }
 
     private static async Task<Dictionary<string, string>> WorkspaceFiles()
     {
