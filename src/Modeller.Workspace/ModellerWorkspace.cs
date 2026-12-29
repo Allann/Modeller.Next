@@ -177,7 +177,10 @@ public static class ModellerWorkspace
         var durable = (IdentityStrategy.Durable)strategy;
         if (!durable.Registry.Documents.TryGetValue(document.Path, out var identities))
             return WorkspaceOutcome.Failed<WorkspaceDocument>(
-                "workspace.identity-registry.document-missing", $"The identity registry does not cover '{document.Path.Value}'.");
+                "workspace.identity-registry.document-missing", $"The identity registry does not cover '{document.Path.Value}'. {UpdateRegistry}");
+        // The number of identities can be correct although the order changed. Only the names show that.
+        if (durable.Registry.Definitions.TryGetValue(document.Path, out var definitions) && !definitions.SequenceEqual(RmlCompiler.DeclarationPaths(document.Content)))
+            return OutOfSync(document);
         try
         {
             return WorkspaceOutcome.Success(document with { Content = RmlCompiler.ApplyIdentities(document.Content, identities, cancellationToken).Updated });
@@ -188,10 +191,14 @@ public static class ModellerWorkspace
         }
         catch (ArgumentException)
         {
-            return WorkspaceOutcome.Failed<WorkspaceDocument>(
-                "workspace.identity-registry.out-of-sync", $"The identity registry is out of sync with '{document.Path.Value}'.");
+            return OutOfSync(document);
         }
     }
+
+    private const string UpdateRegistry = "Run 'modeller identities' to update it.";
+
+    private static WorkspaceOutcome<WorkspaceDocument> OutOfSync(WorkspaceDocument document) => WorkspaceOutcome.Failed<WorkspaceDocument>(
+        "workspace.identity-registry.out-of-sync", $"The identity registry is out of sync with '{document.Path.Value}'. {UpdateRegistry}");
 
     public static WorkspaceOutcome<ProjectionResult> Project(
         AnalyzedWorkspace analyzed, ViewDefinition view, LayoutState? layout = null, CancellationToken cancellationToken = default)

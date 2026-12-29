@@ -46,5 +46,6 @@ Use these references while authoring:
 - [Child Care multi-file example](/docs/reference/reference-project)
 
 Routine definition files contain no UUIDs. Stable identities live in
-`.modeller/identities.json` and are owned by tooling. Keep that file in source
-control, but do not use it as the authoring surface.
+`.modeller/identities.json` and are owned by tooling. Run `modeller identities` to
+create that file, and run it again after you add, move, rename, or delete a
+definition. Keep the file in source control, but do not edit it.

@@ -52,7 +52,8 @@ The workspace form reads the `sources` array of `.modeller/config.json` and
 compiles all the files together. `--workspace` defaults to the current folder. The
 workspace does not need a template pack, pack parameters, or an identity registry.
 If an identity registry exists, it is checked after the model. A registry that does
-not match the sources returns exit code `78`.
+not match the sources returns exit code `78`. Run [`identities`](#identities) to
+update it. `validate` never changes the registry.
 
 The source form checks one complete RML or SAF document alone. A file that refers
 to definitions in other files needs the workspace form. SAF is retained for
@@ -72,6 +73,59 @@ modeller validate
 modeller validate --workspace samples/child-care --format json
 modeller validate path/to/a-complete-context.modeller
 ```
+
+### `identities`
+
+Create the identity registry of a workspace, or update it after you change the
+sources.
+
+```text
+modeller identities [--workspace <path>] [--check]
+                    [--rename "<old>=<new>"]... [--remove "<definition>"]...
+                    [--format human|json]
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--workspace` | `.` | Workspace folder. It must be relative and cannot leave the current folder |
+| `--check` | `false` | Write nothing. Return exit code `78` when an update is necessary |
+| `--rename` | | A definition that has a new name and keeps its identity. Repeat it for each one |
+| `--remove` | | A definition that you deleted and did not rename. Repeat it for each one |
+
+The registry gives each definition a permanent identity. Write a definition with
+its parents, for example `entity Order / lifecycle Order lifecycle / stage Draft`.
+The command does the following:
+
+| Change in the sources | Result |
+| --- | --- |
+| You add a definition, in any position | It gets a new identity. All other identities stay the same |
+| You change the order | Each definition keeps its identity |
+| You move a definition to a different file | It keeps its identity |
+| You only delete definitions | The command removes and reports their identities |
+| One definition is missing and a new one has the same kind | The command writes nothing and asks you to add `--rename` or `--remove` |
+
+If you rename a definition, its children keep their identities also:
+
+```powershell
+modeller identities --rename "entity Order=entity Purchase order"
+```
+
+If you delete a definition and create it again later, it gets a new identity.
+
+The model must be valid before the command can update the registry. Commit the
+registry in the same commit as the change to the sources.
+
+#### Registries without names
+
+A registry of version `1.0` has identities, but no names. Such a registry comes
+from an earlier release or from a playground download. Modeller cannot see a
+changed order in it. Run `modeller identities` before you change the sources, and
+the command adds the names and writes version `1.1`. If the number of definitions
+is already different, the command stops. Restore the sources that the registry
+matches, run the command, and make your change again.
+
+An earlier release of Modeller cannot read version `1.1`. Update the CLI
+everywhere, also in CI, before you commit the new file.
 
 ### `plan`
 

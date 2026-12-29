@@ -16,8 +16,7 @@ internal static class SourceValidation
 
     public static async ValueTask<CliExitCode> ValidateWorkspaceAsync(string workspace, bool machine, ICliHost host, CancellationToken cancellationToken)
     {
-        // The current folder is the empty root, so that paths have no "./" prefix.
-        var root = workspace == "." ? string.Empty : WorkspaceLoader.Normalize(workspace);
+        var root = WorkspaceLoader.Root(workspace);
         if (root is null)
         {
             await host.Error.WriteLineAsync("The workspace path must be relative and confined.");
@@ -66,7 +65,7 @@ internal static class SourceValidation
         return CliExitCode.InputUnavailable;
     }
 
-    private static async ValueTask<WorkspaceOutcome<(WorkspaceInput Input, WorkspaceLoader.WorkspaceConfiguration Configuration)>> ReadModelAsync(
+    internal static async ValueTask<WorkspaceOutcome<(WorkspaceInput Input, WorkspaceLoader.WorkspaceConfiguration Configuration)>> ReadModelAsync(
         string root, ICliHost host, CancellationToken cancellationToken)
     {
         var configured = await WorkspaceLoader.ReadConfigurationAsync(root, host, cancellationToken);
@@ -90,20 +89,8 @@ internal static class SourceValidation
     private static async ValueTask<CliExitCode> ValidateModelAsync(
         string root, WorkspaceInput input, WorkspaceLoader.WorkspaceConfiguration configuration, bool machine, ICliHost host, CancellationToken cancellationToken)
     {
-        ImmutableArray<ModellingHint> hints = [];
-        switch (ModellerWorkspace.Analyze(input, cancellationToken))
-        {
-            case WorkspaceOutcome<AnalyzedWorkspace>.Success analyzed:
-                hints = analyzed.Value.Hints;
-                break;
-            case WorkspaceOutcome<AnalyzedWorkspace>.Cancelled:
-                return CliExitCode.Cancelled;
-            case WorkspaceOutcome<AnalyzedWorkspace>.Failed failed:
-                await ReportAsync(failed.Diagnostics, string.Empty, machine, host);
-                return failed.Diagnostics.Any(item => item.Code.StartsWith("configuration.", StringComparison.Ordinal))
-                    ? CliExitCode.Configuration
-                    : CliExitCode.ValidationFailed;
-        }
+        var outcome = ModellerWorkspace.Analyze(input, cancellationToken);
+        if (outcome is not WorkspaceOutcome<AnalyzedWorkspace>.Success { Value.Hints: var hints }) return await ReportModelFailureAsync(outcome, machine, host);
 
         switch (await CheckIdentityRegistryAsync(root, input, configuration, host, cancellationToken))
         {
@@ -117,6 +104,16 @@ internal static class SourceValidation
         var files = input.Documents.Length == 1 ? "file" : "files";
         await ReportAsync([], $"Valid: no diagnostics in {input.Documents.Length} source {files}.", machine, host, hints);
         return CliExitCode.Success;
+    }
+
+    /// <summary>Reports why the model is not valid, or that the work was cancelled.</summary>
+    internal static async ValueTask<CliExitCode> ReportModelFailureAsync(WorkspaceOutcome<AnalyzedWorkspace> outcome, bool machine, ICliHost host)
+    {
+        if (outcome is not WorkspaceOutcome<AnalyzedWorkspace>.Failed failed) return CliExitCode.Cancelled;
+        await ReportAsync(failed.Diagnostics, string.Empty, machine, host);
+        return failed.Diagnostics.Any(item => item.Code.StartsWith("configuration.", StringComparison.Ordinal))
+            ? CliExitCode.Configuration
+            : CliExitCode.ValidationFailed;
     }
 
     /// <summary>Applies the identity registry when the workspace has one. Returns null when it does not:

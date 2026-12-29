@@ -46,7 +46,8 @@ Its vocabulary:
 - **`WorkspaceDocument`** — a `LogicalPath` paired with text content. No file
   path, no host, no I/O.
 - **`WorkspaceIdentityRegistry`** — the in-memory shape of a tooling-owned
-  `.modeller/identities.json`: an ordered identity sequence per document.
+  `.modeller/identities.json`: an ordered identity sequence per document, and from
+  version 1.1 the name of the definition for each identity.
 - **`IdentityStrategy`** — a closed union of `Ephemeral` (mint identities via
   `RmlCompiler.EnsureIdentities`, for anonymous/draft workspaces) or
   `Durable(WorkspaceIdentityRegistry)` (apply via `RmlCompiler.ApplyIdentities`,
@@ -94,9 +95,14 @@ recreating a concept reclaim identity; and never silently repair a mismatch.
   prior registry, so deleting and recreating a declaration never reclaims an
   old identity.
 - A `Durable` strategy whose registry does not cover a document, or whose
-  identity count does not match, is a diagnostic (`workspace.identity-registry.document-missing`,
-  `workspace.identity-registry.out-of-sync`) — the same codes and messages the
-  CLI reported before this change — never a silent repair.
+  identity count or definition names do not match, is a diagnostic
+  (`workspace.identity-registry.document-missing`,
+  `workspace.identity-registry.out-of-sync`), never a silent repair.
+- `IdentityReconciliation.Reconcile` is a separate, explicit operation for the
+  `modeller identities` command. It compares a prior registry with the sources by
+  exact name, and it returns a diagnostic when the author must decide between a
+  rename and a deletion. A deleted identity leaves the registry, so a definition
+  that is created again cannot reclaim it.
 
 ## Adapters
 

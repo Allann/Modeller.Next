@@ -83,23 +83,37 @@ Use `--format json` in scripts and CI. See
 [Verify definitions](/docs/getting-started/verify-definition) for multi-file
 models and exit codes.
 
-## 5. Configure and preview generation
+## 5. Create the identity registry
+
+Generated output must stay connected to the same definition when you rename or
+move that definition. For this, Modeller gives each definition a permanent
+identity. Create the file that keeps the identities:
+
+```powershell
+modeller identities
+```
+
+The command writes `.modeller/identities.json`. Commit this file, and do not edit
+it. Run the command again after you add, move, rename, or delete a definition.
+See [`identities`](/docs/reference/modeller-cli#identities).
+
+## 6. Configure and preview generation
 
 Generation needs more than the minimal file produced by `init`. Configure:
 
 - `sources`: every `.modeller` file in the context;
 - `templatePack`: a project-relative path to a pinned template pack;
-- `identityRegistry`: the tooling-owned identity registry supplied with the
-  initialized starter or template pack;
+- `identityRegistry`: the file from step 5. You need this setting only when the
+  file is not `.modeller/identities.json`;
 - `parameters.projectName` and the language-specific parameter block;
 - `logicalOutputRoot` and `ownershipManifest`.
 
-The current prerelease does not download a starter template pack or create the
-identity registry during `modeller init`. Until starter distribution is
-available, copy those assets from a supported starter such as the
+The current prerelease does not download a starter template pack during
+`modeller init`. Until starter distribution is available, copy the template pack
+from a supported starter such as the
 [Child Care reference project](/docs/reference/reference-project), then adapt
-its configuration and definitions. Do not invent or routinely edit identity
-values by hand.
+its configuration. Do not copy its identity registry, because the identities
+belong to the definitions of that project.
 
 Preview before writing anything:
 
@@ -112,7 +126,7 @@ The first command shows creates, changes, conflicts, and removals without
 writing files. The second applies the same safe, ownership-tracked plan. See
 [Run the initial generation](/docs/getting-started/initial-generation).
 
-## 6. Keep generated output current
+## 7. Keep generated output current
 
 After manual generation succeeds, add the incremental MSBuild target from
 [Automatic generation](/docs/getting-started/automatic-generation). A build
@@ -122,5 +136,5 @@ configuration file, or template changes.
 The finished lifecycle is:
 
 ```text
-edit RML -> editor diagnostics -> CLI validation -> dry-run -> generation -> build
+edit RML -> editor diagnostics -> CLI validation -> identities -> dry-run -> generation -> build
 ```

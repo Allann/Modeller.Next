@@ -497,9 +497,10 @@ produced by a [workspace](#workspace) export. Distinct from identities minted
 transiently for anonymous or draft workspaces, which are never captured in a
 registry unless explicitly exported.
 
-For example, renaming an RML `entity Booking` to `entity Booking Reservation`
-leaves its registry entry unchanged, so a later `generate` run refers to the
-same canonical identity rather than minting a new one.
+For example, an author renames the RML `entity Booking` to
+`entity Booking Reservation` and confirms the rename with `modeller identities`.
+The registry entry gets the new name and keeps its identity, so a later `generate`
+run refers to the same canonical identity rather than minting a new one.
 
 Avoid using *identity map* or *ID cache* as synonyms for the identity registry.
 

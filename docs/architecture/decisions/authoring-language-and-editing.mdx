@@ -88,6 +88,15 @@ inventing replacement identities during validation or generation. Editor
 operations that add, move, or remove declarations must update the source and
 registry as one workspace edit.
 
+Registry version 1.1 also records the name of each definition with its parents.
+The names make a changed order visible, which a sequence of identities cannot do.
+They also let `modeller identities` update the registry after an edit in a text
+editor. That command matches by exact name only. When a missing definition and a
+new definition of the same kind can be one renamed definition, the command writes
+nothing and the author must say if it is a rename or a deletion. Version 1.0 stays
+readable, and the command adds the names while the registry still matches the
+sources.
+
 See the [workspace application service decision](/docs/architecture/decisions/workspace-application-service)
 for how loading and export are exposed as a transport-neutral seam shared by
 the CLI, local Studio, a hosted API, and tests.

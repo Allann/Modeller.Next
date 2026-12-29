@@ -37,13 +37,15 @@ end
 Business-facing `.modeller` files contain no UUIDs. The workspace keeps
 canonical UUIDv7 values in the tooling-owned, version-controlled
 `.modeller/identities.json` registry. During workspace loading, Modeller joins
-each document's declarations to its registry entries in declaration order and
-materializes identity only in memory. Authors write and reference readable
+each document's declarations to its registry entries in declaration order, checks
+the name of each entry, and materializes identity only in memory. Authors write and reference readable
 names; they do not create or copy identity values.
 
 The loader fails with a stable diagnostic when the registry is missing,
 invalid, or out of sync, rather than generating replacement identities and
-silently changing canonical continuity.
+silently changing canonical continuity. Run
+[`modeller identities`](/docs/reference/modeller-cli#identities) to create or
+update the registry.
 
 ## RML 1.0 blocks
 

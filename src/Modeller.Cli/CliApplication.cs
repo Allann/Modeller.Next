@@ -62,6 +62,7 @@ public static class CliApplication
         root.Subcommands.Add(GenerateCommand(host));
         root.Subcommands.Add(InitCommand(host));
         root.Subcommands.Add(ProjectCommand(host));
+        root.Subcommands.Add(IdentitiesCommand(host));
         return root;
     }
 
@@ -109,6 +110,28 @@ public static class CliApplication
         var command = new Command("init", "Create a minimal versioned Modeller configuration.");
         command.Options.Add(path); command.Options.Add(force);
         command.SetAction(async (parse, cancellation) => (int)await Init(parse.GetValue(path)!, parse.GetValue(force), host, cancellation));
+        return command;
+    }
+
+    private static Command IdentitiesCommand(ICliHost host)
+    {
+        var workspace = new Option<string>("--workspace") { DefaultValueFactory = _ => ".", Description = "Workspace containing a declared .modeller/config.json. Defaults to the current folder." };
+        var rename = new Option<string[]>("--rename") { Description = "A renamed definition that keeps its identity, as \"old name=new name\". Repeat it for each one." };
+        var remove = new Option<string[]>("--remove") { Description = "Confirm that a definition was deleted, not renamed. Repeat it for each one." };
+        var check = new Option<bool>("--check") { Description = "Write nothing. Fail when the registry does not agree with the sources." };
+        var format = FormatOption();
+        rename.Validators.Add(result =>
+        {
+            if (result.Tokens.Any(token => token.Value.Split('=') is not [var from, var to] || string.IsNullOrWhiteSpace(from) || string.IsNullOrWhiteSpace(to)))
+                result.AddError("Option '--rename' needs \"old name=new name\".");
+        });
+        var command = new Command("identities", "Create the identity registry, or update it after a change to the sources.");
+        command.Options.Add(workspace); command.Options.Add(rename); command.Options.Add(remove); command.Options.Add(check); command.Options.Add(format);
+        command.SetAction(async (parse, cancellation) => (int)await WorkspaceIdentities.ExecuteAsync(
+            new(parse.GetValue(workspace)!,
+                [.. (parse.GetValue(rename) ?? []).Select(item => item.Split('=')).Select(names => new DefinitionRename(names[0].Trim(), names[1].Trim()))],
+                [.. (parse.GetValue(remove) ?? []).Select(item => item.Trim())],
+                parse.GetValue(check), parse.GetValue(format) == "json"), host, cancellation));
         return command;
     }
 
