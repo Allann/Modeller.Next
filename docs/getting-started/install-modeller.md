@@ -9,7 +9,8 @@ Modeller is the `Modeller.Cli` .NET tool, and it gives you the `modeller` comman
 The tool is not published on NuGet.org yet, so you build it from source.
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and
-[Git](https://git-scm.com/downloads).
+[Git](https://git-scm.com/downloads). Modeller is tested on Windows and Linux.
+macOS is not supported.
 
 ## Install
 
