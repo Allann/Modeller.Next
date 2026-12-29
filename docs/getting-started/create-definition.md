@@ -31,8 +31,9 @@ spaces. References to another definition use its readable name in quotes.
 
 As the model grows, split declarations into folders such as `entities`,
 `enumerations`, `facts`, `rules`, and `behaviours`. Declare every file in the
-workspace's `.modeller/config.json`; generation does not scan the disk for
-undeclared inputs.
+workspace's `.modeller/config.json`; validation and generation do not scan the
+disk for undeclared inputs. Run `modeller validate` to check all declared files
+together.
 
 Use these references while authoring:
 

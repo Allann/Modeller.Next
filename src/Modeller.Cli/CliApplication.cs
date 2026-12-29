@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.CommandLine;
 using Modeller.Generation;
-using Modeller.Parsing;
 using Modeller.Rendering;
 using Modeller.Output;
 using System.Collections.Immutable;
@@ -33,7 +32,6 @@ public interface ICliHost
 
 public static class CliApplication
 {
-    private delegate ValueTask<CliExitCode> Workflow(string path, bool machine, ICliHost host, CancellationToken cancellationToken);
     private static readonly JsonSerializerOptions MachineJson = new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
 
     public static async ValueTask<CliExitCode> RunAsync(
@@ -59,8 +57,8 @@ public static class CliApplication
     private static RootCommand CommandLine(ICliHost host)
     {
         var root = new RootCommand("Model durable domain meaning through stable workflows.");
-        root.Subcommands.Add(WorkflowCommand("validate", "Validate readable Modeller source.", host, Validate));
-        root.Subcommands.Add(WorkflowCommand("plan", "Create a deterministic generation plan without writing files.", host, Plan));
+        root.Subcommands.Add(ValidateCommand(host));
+        root.Subcommands.Add(PlanCommand(host));
         root.Subcommands.Add(GenerateCommand(host));
         root.Subcommands.Add(InitCommand(host));
         root.Subcommands.Add(ProjectCommand(host));
@@ -114,26 +112,36 @@ public static class CliApplication
         return command;
     }
 
-    private static Command WorkflowCommand(
-        string name,
-        string description,
-        ICliHost host,
-        Workflow workflow)
+    private static Command ValidateCommand(ICliHost host)
     {
-        var source = new Argument<string>(name == "validate" ? "source" : "request")
-        {
-            Description = name == "validate" ? "Package-relative readable source path." : "Package-relative generation request path."
-        };
+        var source = new Argument<string?>("source") { Description = "Optional standalone source to validate instead of the workspace.", Arity = ArgumentArity.ZeroOrOne };
+        var workspace = new Option<string?>("--workspace") { Description = "Workspace containing a declared .modeller/config.json. Defaults to the current folder." };
         var format = FormatOption();
-        var command = new Command(name, description);
-        command.Arguments.Add(source);
-        command.Options.Add(format);
-        command.SetAction(async (parseResult, cancellationToken) =>
+        var command = new Command("validate", "Validate every source that the workspace declares, or one standalone source.");
+        command.Arguments.Add(source); command.Options.Add(workspace); command.Options.Add(format);
+        command.Validators.Add(result =>
         {
-            var path = parseResult.GetRequiredValue(source);
-            var outputFormat = parseResult.GetValue(format) ?? "human";
-            return (int)await workflow(path, outputFormat == "json", host, cancellationToken);
+            if (result.GetValue(source) is not null && result.GetValue(workspace) is not null)
+                result.AddError("Specify either a source or --workspace, but not both.");
         });
+        command.SetAction(async (parse, cancellation) =>
+        {
+            var machine = parse.GetValue(format) == "json";
+            return parse.GetValue(source) is { } sourcePath
+                ? (int)await SourceValidation.ValidateDocumentAsync(sourcePath, machine, host, cancellation)
+                : (int)await SourceValidation.ValidateWorkspaceAsync(parse.GetValue(workspace) ?? ".", machine, host, cancellation);
+        });
+        return command;
+    }
+
+    private static Command PlanCommand(ICliHost host)
+    {
+        var request = new Argument<string>("request") { Description = "Package-relative generation request path." };
+        var format = FormatOption();
+        var command = new Command("plan", "Create a deterministic generation plan without writing files.");
+        command.Arguments.Add(request); command.Options.Add(format);
+        command.SetAction(async (parse, cancellation) =>
+            (int)await Plan(parse.GetRequiredValue(request), parse.GetValue(format) == "json", host, cancellation));
         return command;
     }
 
@@ -156,7 +164,7 @@ public static class CliApplication
     {
         if (!IsWorkspaceRelative(path)) return CliExitCode.Usage;
         if (host.Exists(path) && !force) { await host.Error.WriteLineAsync("Configuration already exists; use --force to replace it."); return CliExitCode.Configuration; }
-        const string content = "{\n  \"version\": \"1.0\",\n  \"generationContractVersion\": \"1.0\",\n  \"logicalOutputRoot\": \"generated\",\n  \"profile\": \"default\"\n}\n";
+        const string content = "{\n  \"version\": \"1.0\",\n  \"generationContractVersion\": \"1.0\",\n  \"logicalOutputRoot\": \"generated\",\n  \"profile\": \"default\",\n  \"sources\": []\n}\n";
         try { await host.WriteTextAsync(path, content, force, cancellationToken); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return CliExitCode.Cancelled; }
         await host.Output.WriteLineAsync($"Created {path}.");
@@ -232,72 +240,6 @@ public static class CliApplication
         else
             foreach (var diagnostic in result.Diagnostics) await host.Error.WriteLineAsync($"{diagnostic.Code}: {diagnostic.Message}");
         return result.IsSuccess ? CliExitCode.Success : CliExitCode.Configuration;
-    }
-
-    private static async ValueTask<CliExitCode> Validate(
-        string source,
-        bool machine,
-        ICliHost host,
-        CancellationToken cancellationToken)
-    {
-        if (!IsWorkspaceRelative(source))
-        {
-            await host.Error.WriteLineAsync("The requested path must remain within the workspace.");
-            return CliExitCode.Usage;
-        }
-
-        if (!host.Exists(source))
-        {
-            await host.Error.WriteLineAsync("The requested source could not be read.");
-            return CliExitCode.InputUnavailable;
-        }
-
-        string content;
-        try
-        {
-            content = await host.ReadTextAsync(source, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return CliExitCode.Cancelled;
-        }
-        catch (IOException)
-        {
-            await host.Error.WriteLineAsync("The requested source could not be read.");
-            return CliExitCode.InputUnavailable;
-        }
-
-        var result = DefinitionParser.Parse([new SourceDocument(Path.GetFileName(source), content)], ParseOptions.Language1, cancellationToken);
-        if (result.IsCancelled) return CliExitCode.Cancelled;
-        if (machine)
-        {
-            var payload = new
-            {
-                outputVersion = "1.0",
-                valid = result.IsSuccess,
-                diagnostics = result.Diagnostics.Select(item => new
-                {
-                    code = item.Code,
-                    message = item.Message,
-                    document = item.Location?.Document,
-                    line = item.Location?.Line,
-                    column = item.Location?.Column,
-                    length = item.Location?.Length
-                })
-            };
-            await host.Output.WriteLineAsync(JsonSerializer.Serialize(payload, MachineJson));
-        }
-        else if (result.IsSuccess)
-        {
-            await host.Output.WriteLineAsync("Valid: no diagnostics.");
-        }
-        else
-        {
-            foreach (var diagnostic in result.Diagnostics)
-                await host.Error.WriteLineAsync($"{diagnostic.Code}: {diagnostic.Message}");
-        }
-
-        return result.IsSuccess ? CliExitCode.Success : CliExitCode.ValidationFailed;
     }
 
     /// <summary>Confined to the workspace per <see cref="LogicalPath"/> — the shared path-confinement primitive; see docs/architecture/decisions/workspace-application-service.mdx.</summary>

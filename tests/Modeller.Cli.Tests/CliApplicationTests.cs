@@ -77,6 +77,135 @@ public sealed class CliApplicationTests
     }
 
     [Fact]
+    public async Task Validate_accepts_the_quick_start_model_in_a_newly_initialized_workspace()
+    {
+        // Arrange
+        var host = new RecordingCliHost(new Dictionary<string, string> { ["model/context.modeller"] = await QuickStartModel() });
+        await CliApplication.RunAsync(["init"], host, TestContext.Current.CancellationToken);
+        var configuration = JsonNode.Parse(host.Files[".modeller/config.json"])!;
+        configuration["sources"]!.AsArray().Add("model/context.modeller");
+        await host.WriteTextAsync(".modeller/config.json", configuration.ToJsonString(), overwrite: true, TestContext.Current.CancellationToken);
+
+        // Act
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+        Assert.Contains("Valid: no diagnostics in 1 source file.", host.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(SampleWorkspaces))]
+    public async Task Validate_workspace_accepts_each_repository_sample(string sample)
+    {
+        var host = new RecordingCliHost(await RepositorySampleFiles(sample));
+
+        var exit = await CliApplication.RunAsync(
+            ["validate", "--workspace", $"samples/{sample}"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+        Assert.Equal(0, host.WriteCount);
+    }
+
+    [Fact]
+    public async Task Validate_source_accepts_a_standalone_document_without_identities()
+    {
+        var host = new RecordingCliHost(new Dictionary<string, string> { ["model/context.modeller"] = await QuickStartModel() });
+
+        var exit = await CliApplication.RunAsync(["validate", "model/context.modeller"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+    }
+
+    [Fact]
+    public async Task Validate_workspace_resolves_references_between_files()
+    {
+        var host = new RecordingCliHost(TwoFileWorkspace("entity Orderline\n  owner \"Order\"\nend\n"));
+
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal("", host.StandardError);
+        Assert.Equal(CliExitCode.Success, exit);
+    }
+
+    [Fact]
+    public async Task Validate_workspace_locates_a_model_error_in_its_file()
+    {
+        var host = new RecordingCliHost(TwoFileWorkspace("entity Orderline\n  owner \"Missing\"\nend\n"));
+
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.ValidationFailed, exit);
+        Assert.StartsWith("model/orderline.modeller:2:", host.StandardError, StringComparison.Ordinal);
+        Assert.Contains("rml.reference.unresolved", host.StandardError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Validate_workspace_reports_a_model_error_before_an_out_of_sync_identity_registry()
+    {
+        var files = TwoFileWorkspace("entity Orderline\n  owner \"Missing\"\nend\n");
+        files[".modeller/identities.json"] = """{ "version":"1.0", "documents":{} }""";
+        var host = new RecordingCliHost(files);
+
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.ValidationFailed, exit);
+        Assert.Contains("rml.reference.unresolved", host.StandardError, StringComparison.Ordinal);
+        Assert.DoesNotContain("identity-registry", host.StandardError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Validate_workspace_reports_an_out_of_sync_identity_registry_as_a_configuration_failure()
+    {
+        var files = await WorkspaceFiles();
+        files["samples/child-care/model/accs.modeller"] += "\nentity Added later\nend\n";
+        var host = new RecordingCliHost(files);
+
+        var exit = await CliApplication.RunAsync(
+            ["validate", "--workspace", "samples/child-care", "--format", "json"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.Configuration, exit);
+        using var json = JsonDocument.Parse(host.StandardOutput);
+        Assert.False(json.RootElement.GetProperty("valid").GetBoolean());
+        var diagnostic = Assert.Single(json.RootElement.GetProperty("diagnostics").EnumerateArray());
+        Assert.Equal("workspace.identity-registry.out-of-sync", diagnostic.GetProperty("code").GetString());
+    }
+
+    [Theory]
+    [InlineData(null, "workspace.configuration.missing")]
+    [InlineData("not json", "workspace.configuration.invalid")]
+    [InlineData("""{ "version":"1.0", "generationContractVersion":"1.0", "logicalOutputRoot":"generated", "sources":[] }""", "workspace.sources.empty")]
+    [InlineData("""{ "version":"1.0", "generationContractVersion":"1.0", "logicalOutputRoot":"generated", "sources":["model/absent.modeller"] }""", "workspace.source.missing")]
+    [InlineData("""{ "version":"1.0", "generationContractVersion":"1.0", "logicalOutputRoot":"generated", "sources":["../private.modeller"] }""", "workspace.source.path-invalid")]
+    [InlineData("""{ "version":"1.0", "sources":["model/absent.modeller"] }""", "workspace.configuration.invalid")]
+    public async Task Validate_workspace_rejects_unusable_configuration(string? configuration, string expectedCode)
+    {
+        var files = new Dictionary<string, string>();
+        if (configuration is not null) files[".modeller/config.json"] = configuration;
+        var host = new RecordingCliHost(files);
+
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.Configuration, exit);
+        Assert.StartsWith($"{expectedCode}:", host.StandardError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Validate_rejects_a_source_combined_with_a_workspace()
+    {
+        var host = new RecordingCliHost(new Dictionary<string, string>());
+
+        var exit = await CliApplication.RunAsync(
+            ["validate", "model/context.modeller", "--workspace", "."], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.Usage, exit);
+        Assert.Equal(0, host.ReadCount);
+    }
+
+    [Fact]
     public async Task Plan_emits_the_stable_child_care_plan_without_writing_files()
     {
         var host = new RecordingCliHost(new Dictionary<string, string> { ["plan.json"] = ChildCarePlanRequest });
@@ -659,6 +788,26 @@ public sealed class CliApplicationTests
 
     private static readonly string SamplesRoot =
         Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../samples"));
+
+    /// <summary>Reads the model from the Quick start page, so that the page and the CLI must agree.</summary>
+    private static async Task<string> QuickStartModel()
+    {
+        var page = await File.ReadAllTextAsync(
+            Path.Combine(SamplesRoot, "../docs/getting-started/quick-start.md"), TestContext.Current.CancellationToken);
+        var model = System.Text.RegularExpressions.Regex.Match(page, "```text\\r?\\n(?<model>rml 1\\.0.*?)```", System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(model.Success, "The Quick start page has no RML example.");
+        return model.Groups["model"].Value;
+    }
+
+    private static Dictionary<string, string> TwoFileWorkspace(string orderline) => new(StringComparer.Ordinal)
+    {
+        [".modeller/config.json"] = """
+            { "version":"1.0", "generationContractVersion":"1.0", "logicalOutputRoot":"generated",
+              "sources":["model/context.modeller","model/orderline.modeller"] }
+            """,
+        ["model/context.modeller"] = "rml 1.0\ncontext Ordering\n  version 1.0.0\nend\nentity Order\nend\n",
+        ["model/orderline.modeller"] = orderline
+    };
 
     /// <summary>Reads the committed inputs of a sample workspace. It ignores generated output.</summary>
     private static async Task<Dictionary<string, string>> RepositorySampleFiles(string sample)

@@ -55,8 +55,13 @@ entity Booking
 end
 ```
 
-Add `model/context.modeller` to the `sources` array in
-`.modeller/config.json`. The complete syntax is in the
+Add the file to the `sources` array in `.modeller/config.json`:
+
+```json
+"sources": ["model/context.modeller"]
+```
+
+Modeller reads only the files in this list. The complete syntax is in the
 [RML schema and language reference](/docs/reference/readable-modelling-language).
 
 ## 4. Add editor support and validate
@@ -66,13 +71,14 @@ provides `.modeller` syntax highlighting and live language-server diagnostics.
 See [Set up VS Code](/docs/getting-started/vscode) for Marketplace, VSIX, and
 language-server setup.
 
-Validate at the command line as well:
+Validate the workspace at the command line as well:
 
 ```powershell
-modeller validate model/context.modeller
+modeller validate
 ```
 
-Success is reported as `Valid: no diagnostics.` and returns exit code `0`.
+Success is reported as `Valid: no diagnostics in 1 source file.` and returns
+exit code `0`.
 Use `--format json` in scripts and CI. See
 [Verify definitions](/docs/getting-started/verify-definition) for multi-file
 models and exit codes.
