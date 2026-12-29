@@ -262,7 +262,7 @@ public static partial class RmlCompiler
             if (node is null) return ([], statementDiagnostic);
             pendingId = null;
             if (parent is not null) parent.Children.Add(node); else roots.Add(node);
-            if (OpensBlock(node.Keyword, parentKeyword)) stack.Push(node);
+            if (RmlGrammar.OpensBlock(node.Keyword, parentKeyword)) stack.Push(node);
         }
         if (stack.Count > 0)
         {
@@ -712,18 +712,6 @@ public static partial class RmlCompiler
         Path.IsPathRooted(value) || value.StartsWith('/') || value.StartsWith('\\') ||
         (value.Length >= 2 && value[1] == ':' && char.IsAsciiLetter(value[0]));
     private static SourceSpan Span(Node node) => new(node.Document, node.Line, node.Column, node.TextLength);
-    private static bool OpensBlock(string keyword, string? parent) =>
-        BlockOpeningKeywords.TryGetValue(parent ?? "", out var allowed) && allowed.Contains(keyword);
-
-    private static readonly Dictionary<string, string[]> BlockOpeningKeywords = new(StringComparer.Ordinal)
-    {
-        [""] = ["context", "entity", "enumeration", "fact", "rule", "behaviour"],
-        ["context"] = ["import"],
-        ["entity"] = ["lifecycle", "field", "relationship"],
-        ["enumeration"] = ["member"],
-        ["rule"] = ["when", "conclusion"],
-        ["behaviour"] = ["outcome", "transition", "event", "effect"],
-    };
     private static readonly HashSet<string> IdentityDeclarations = ["context", "entity", "lifecycle", "stage", "field", "relationship", "enumeration", "member", "fact", "rule", "conclusion", "behaviour", "outcome", "transition", "event", "effect"];
     [GeneratedRegex("^#\\s*@id=(?<id>[0-9a-fA-F-]{36})\\s*$", RegexOptions.CultureInvariant)] private static partial Regex Identity();
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)] private static partial Regex SlugCharacters();

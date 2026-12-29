@@ -32,6 +32,14 @@ public static class RmlGrammar
     public static bool IsAllowedStatement(string keyword, string? parent) =>
         AllowedStatements(parent).Contains(keyword, StringComparer.Ordinal);
 
+    /// <summary>Whether a statement opens a block that needs 'end'. The parent decides: 'outcome' opens a
+    /// block in a behaviour, but it is a reference in a transition.</summary>
+    public static bool OpensBlock(string keyword, string? parent) =>
+        BlockOpeningKeywords.TryGetValue(parent ?? "", out var opening) && opening.Contains(keyword);
+
+    /// <summary>The keyword of the block that contains the given line, or null at the document root. The source
+    /// can be incomplete, because the author is typing: a statement that is valid only at the root closes
+    /// earlier blocks that have no 'end'.</summary>
     public static string? ParentAt(string source, int oneBasedLine)
     {
         var stack = new Stack<string>();
@@ -42,16 +50,61 @@ public static class RmlGrammar
             if (text.Length == 0 || text.StartsWith('#')) continue;
             if (text == "end") { if (stack.Count > 0) stack.Pop(); continue; }
             var keyword = text.Split(' ', 2)[0];
-            if (BlockKeywords.Contains(keyword))
-                stack.Push(keyword);
+            var parent = stack.TryPeek(out var open) ? open : null;
+            if (!IsAllowedStatement(keyword, parent) && OpensBlock(keyword, null))
+            {
+                stack.Clear();
+                parent = null;
+            }
+            if (OpensBlock(keyword, parent)) stack.Push(keyword);
         }
-        return stack.TryPeek(out var parent) ? parent : null;
+        return stack.TryPeek(out var enclosing) ? enclosing : null;
     }
 
-    private static readonly HashSet<string> BlockKeywords = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string[]> BlockOpeningKeywords = new(StringComparer.Ordinal)
     {
-        "context", "entity", "lifecycle", "field", "relationship", "enumeration", "member",
-        "fact", "rule", "when", "behaviour", "transition", "import", "event", "effect",
+        [""] = ["context", "entity", "enumeration", "fact", "rule", "behaviour"],
+        ["context"] = ["import"],
+        ["entity"] = ["lifecycle", "field", "relationship"],
+        ["enumeration"] = ["member"],
+        ["rule"] = ["when", "conclusion"],
+        ["behaviour"] = ["outcome", "transition", "event", "effect"],
+    };
+
+    /// <summary>The fixed values that a statement accepts, with the text that completion shows for each one.</summary>
+    private static readonly Dictionary<(string Parent, string Statement), (string Value, string Detail)[]> FixedValues = new()
+    {
+        [("field", "type")] =
+        [
+            ("text", "Words or characters."),
+            ("boolean", "True or false."),
+            ("date", "A calendar date without a time."),
+            ("time", "A time of day without a date."),
+            ("datetime", "A date and time without a time zone offset."),
+            ("datetimeoffset", "A date and time with a time zone offset."),
+            ("decimal(12,2)", "A decimal number: 12 digits in total, 2 of them after the decimal point."),
+            ("int32", "A whole number. Use this size unless you need a different one."),
+            ("int64", "A very large whole number."),
+            ("int16", "A small whole number."),
+            ("byte", "A whole number from 0 to 255."),
+            ("identifier", "A unique identifier."),
+            ("coordinate", "A geographic position."),
+            ("enumeration", "One choice from a fixed list. Add the name of the enumeration in quotation marks."),
+            ("entity", "A reference to an entity. Add the name of the entity in quotation marks."),
+        ],
+        [("fact", "type")] =
+        [
+            ("truth", "True or false."),
+            ("text", "Words or characters."),
+            ("number", "A number."),
+            ("date", "A calendar date."),
+        ],
+        [("relationship", "cardinality")] =
+        [
+            ("one", "A link to one entity."),
+            ("many", "A link to any number of entities."),
+        ],
+        [("rule", "when")] = [("all", "Every fact in the block must be true.")],
     };
 
     public static ImmutableArray<RmlCompletionCandidate> Complete(
@@ -85,6 +138,15 @@ public static class RmlGrammar
                 .Select(item => new RmlCompletionCandidate(
                     item.Name, item.Kind, $"Reference the {Words(item.Kind)} '{item.Name}' from this workspace.",
                     hasOpenQuote ? item.Name : $"\"{item.Name}\"", prefixStart + 1));
+        }
+        else if (separator >= 0)
+        {
+            // The keyword is complete, so only a fixed value can follow. Other statements take a name that the author chooses.
+            var typed = trimmed[(separator + 1)..].TrimStart();
+            candidates = FixedValues.GetValueOrDefault((parent ?? "", statement), [])
+                .Where(item => item.Value.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                .Select(item => new RmlCompletionCandidate(
+                    item.Value, "keyword", item.Detail, item.Value, before.Length - typed.Length + 1));
         }
         else
         {
@@ -129,8 +191,8 @@ public static class RmlGrammar
             : parent is not null && ReferenceKinds.TryGetValue((parent, statement), out var kind) ? kind : null;
 
     private static string? FieldTypeReferenceKind(string trimmed) =>
-        trimmed.StartsWith("type enumeration", StringComparison.Ordinal) ? "Enumeration" :
-        trimmed.StartsWith("type entity", StringComparison.Ordinal) ? "Entity" : null;
+        trimmed.StartsWith("type enumeration ", StringComparison.Ordinal) ? "Enumeration" :
+        trimmed.StartsWith("type entity ", StringComparison.Ordinal) ? "Entity" : null;
 
     private static readonly Dictionary<(string Parent, string Statement), string> ReferenceKinds = new()
     {
