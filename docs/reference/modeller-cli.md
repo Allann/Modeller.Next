@@ -36,24 +36,37 @@ modeller init [--path <path>] [--force]
 | `--force` | `false` | Replace an existing configuration |
 
 The generated configuration declares version `1.0`, generation contract `1.0`,
-logical output root `generated`, and profile `default`.
+logical output root `generated`, profile `default`, and an empty `sources` array.
 
 ### `validate`
 
-Compile and validate one RML or SAF document. RML is the normal user input; SAF
-is retained for engineering and conformance workflows.
+Compile and validate every source that a workspace declares, or one standalone
+document.
 
 ```text
+modeller validate [--workspace <path>] [--format human|json]
 modeller validate <source> [--format human|json]
 ```
 
-`source` must be workspace-relative and cannot traverse above the workspace.
-Human output is concise. JSON output has `outputVersion`, `valid`, and ordered
-diagnostics with code, message, document, line, column, and length.
+The workspace form reads the `sources` array of `.modeller/config.json` and
+compiles all the files together. `--workspace` defaults to the current folder. The
+workspace does not need a template pack, pack parameters, or an identity registry.
+If an identity registry exists, it is checked after the model. A registry that does
+not match the sources returns exit code `78`.
+
+The source form checks one complete RML or SAF document alone. A file that refers
+to definitions in other files needs the workspace form. SAF is retained for
+engineering and conformance workflows.
+
+Both paths must be relative and cannot leave the current folder. Human output shows
+each diagnostic as `document:line:column: code: message`. JSON output has
+`outputVersion`, `valid`, and ordered diagnostics with code, message, document,
+line, column, and length. The location is empty for a configuration problem.
 
 ```powershell
+modeller validate
+modeller validate --workspace samples/child-care --format json
 modeller validate path/to/a-complete-context.modeller
-modeller validate path/to/a-complete-context.modeller --format json
 ```
 
 ### `plan`

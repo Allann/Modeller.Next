@@ -27,7 +27,7 @@ Code should show a diagnostic. Remove it, save, and run the independent CLI
 check:
 
 ```powershell
-modeller validate model/context.modeller
+modeller validate
 ```
 
 Editor diagnostics shorten the feedback loop; CLI validation remains the
