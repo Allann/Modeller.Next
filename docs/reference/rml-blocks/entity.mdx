@@ -1,6 +1,6 @@
 ---
 title: entity block
-description: Declare an entity and its structure.
+description: Describe a thing that the business tracks one by one.
 ---
 
 An `entity` is a document-root block. It can contain one `owner` statement, one `lifecycle`, and any number of `field` and `relationship` blocks. An empty entity is valid.
@@ -24,3 +24,9 @@ owner "Order"
 ```
 
 `owner` cannot name the entity itself, and cannot form a cycle — for example, `Order` cannot declare `owner "Orderline"` while `Orderline` declares `owner "Order"`. Naming an entity that isn't declared anywhere is also an error.
+
+## When to use it
+
+Use it when you must tell two of them apart, although all their fields are the same. Two members can have the same name.
+
+Do not use it for a word that you choose from a fixed list. Use an enumeration for that.

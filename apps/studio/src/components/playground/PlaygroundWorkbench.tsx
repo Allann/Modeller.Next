@@ -18,6 +18,7 @@ import { loadDraft, resetToExample, saveDraft, type PlaygroundDraft } from '@/li
 import {
   analyzeWorkspace,
   completeWorkspace,
+  hoverWorkspace,
   exportWorkspace,
   generateWorkspace,
   fetchSupportedViews,
@@ -207,6 +208,10 @@ export function PlaygroundWorkbench() {
 
   const provideCompletions = useCallback((path: string, line: number, column: number, signal: AbortSignal) =>
     completeWorkspace(draft.documents, draft.identity, draft.configuration, path, line, column, signal),
+  [draft.documents, draft.identity, draft.configuration]);
+
+  const provideHover = useCallback((path: string, line: number, column: number, signal: AbortSignal) =>
+    hoverWorkspace(draft.documents, draft.identity, draft.configuration, path, line, column, signal),
   [draft.documents, draft.identity, draft.configuration]);
 
   useEffect(() => {
@@ -516,7 +521,7 @@ export function PlaygroundWorkbench() {
         <Panel defaultSize="55" minSize="25">
           <div className="center">
             <EditorTabs openPaths={openPaths} activePath={activePath} onSelect={setActivePath} onClose={closeDocument} />
-            <PlaygroundEditor key={draftRevision} documents={draft.documents} activePath={activePath} onChange={onDocumentChange} navigationTarget={navigationTarget} provideCompletions={provideCompletions} />
+            <PlaygroundEditor key={draftRevision} documents={draft.documents} activePath={activePath} onChange={onDocumentChange} navigationTarget={navigationTarget} provideCompletions={provideCompletions} provideHover={provideHover} />
             <ProblemsPanel onNavigate={navigateToProblem} />
           </div>
         </Panel>

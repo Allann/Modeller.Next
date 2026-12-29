@@ -1,0 +1,17 @@
+---
+title: event block
+description: Record that something important occurred, for others to know.
+---
+
+An `event` is valid inside a `behaviour`. RML 1.0 does not accept statements inside this block.
+
+```text
+event Loan was returned
+end
+```
+
+## When to use it
+
+Use it when a different part of the business must know about it later.
+
+Do not use it to ask for an action. Write an event in the past tense, such as 'Loan was returned'.

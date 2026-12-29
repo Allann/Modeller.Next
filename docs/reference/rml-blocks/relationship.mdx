@@ -1,6 +1,6 @@
 ---
 title: relationship block
-description: Declare a relationship between entities.
+description: Connect an entity to a different entity.
 ---
 
 A `relationship` is valid inside an `entity`. It requires `target` and `cardinality`. Cardinality is `one` or `many`.
@@ -15,3 +15,9 @@ end
 Add `optional` when the relationship is not required.
 
 A `relationship` on an entity that declares a `lifecycle` can also add one or more `stage "Name"` clauses, scoping it to specific stages — see [field: Scoping a field to a lifecycle stage](/docs/reference/rml-blocks/field#scoping-a-field-to-a-lifecycle-stage) for the same mechanism and its rules.
+
+## When to use it
+
+Use it when the business says that one thing has, contains or is for a different thing.
+
+Do not copy fields from the other entity. Connect to it.

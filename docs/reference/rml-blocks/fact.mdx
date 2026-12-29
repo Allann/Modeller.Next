@@ -1,6 +1,6 @@
 ---
 title: fact block
-description: Declare information used by rules.
+description: Describe one piece of information that a rule needs.
 ---
 
 A `fact` is a document-root block. It requires a `type`. Supported fact types are `truth`, `text`, `number`, and `date`. Add `export` to expose it outside its package.
@@ -11,3 +11,9 @@ fact Payment confirmed
   export
 end
 ```
+
+## When to use it
+
+Use it when the business must know something before it can decide.
+
+Do not write a fact that prevents the action, such as 'Member has overdue books'. A rule needs facts that permit the action when they are true.

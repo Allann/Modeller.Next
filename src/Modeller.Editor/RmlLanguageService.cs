@@ -7,7 +7,9 @@ namespace Modeller.Editor;
 public sealed record RmlWorkspaceDocument(Uri Uri, long Version, string Text);
 public sealed record RmlLocation(Uri Uri, EditorRange Range);
 public sealed record RmlSymbol(string Id, string Name, string Kind, RmlLocation Declaration, ImmutableArray<RmlLocation> References);
-public sealed record RmlCompletion(string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn)
+public sealed record RmlCompletion(
+    string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn,
+    string? Documentation = null, string? Snippet = null)
 {
     public RmlCompletion(string label, string kind, string detail) : this(label, kind, detail, label, 1) { }
 }
@@ -66,8 +68,15 @@ public static class RmlLanguageService
         var documentArray = documents.ToArray();
         var sources = documentArray.Select(document => new SourceDocument(Name(document.Uri), document.Text));
         return [.. RmlGrammar.Complete(sources, Name(uri), position.Line + 1, position.Character + 1, cancellationToken)
-            .Select(item => new RmlCompletion(item.Label, item.Kind, item.Detail, item.InsertText, item.ReplacementStartColumn))];
+            .Select(item => new RmlCompletion(item.Label, item.Kind, item.Detail, item.InsertText, item.ReplacementStartColumn, item.Documentation, item.Snippet))];
     }
+
+    /// <summary>Explains the keyword at a position. It needs no analysis, so it also works while the model has errors.</summary>
+    public static RmlHover? KeywordHover(RmlWorkspaceDocument document, EditorPosition position) =>
+        RmlKeywordCatalog.At(document.Text, position.Line + 1, position.Character + 1) is { } keyword
+            ? new(keyword.Help.Keyword, keyword.Help.ToMarkdown(),
+                new(new(position.Line, keyword.StartColumn - 1), new(position.Line, keyword.EndColumn - 1)))
+            : null;
 
     public static RmlHover? Hover(RmlWorkspaceAnalysis analysis, Uri uri, EditorPosition position)
     {

@@ -82,6 +82,35 @@ async function mockCompletion(page: Page) {
   } }));
 }
 
+test('the playground explains a keyword on hover and inserts a complete block', async ({ page }) => {
+  await mockSupportedViews(page);
+  await mockAnalyze(page, cleanResponse);
+  await mockGenerate(page);
+  await page.route('**/v1/workspace/hover', (route) => route.fulfill({ json: {
+    apiVersion: '1.0',
+    hover: { markdown: '**rml**: Give the version of the modelling language.', startColumn: 1, endColumn: 4 },
+    diagnostics: [],
+  } }));
+  await page.route('**/v1/workspace/complete', (route) => route.fulfill({ json: {
+    apiVersion: '1.0',
+    items: [{
+      label: 'entity', kind: 'keyword', detail: 'Describe a thing.', insertText: 'entity', replacementStartColumn: 1,
+      documentation: 'Use it when you must tell two of them apart.', snippet: 'entity ${1:Name}\nend',
+    }],
+    diagnostics: [],
+  } }));
+  await page.goto('/');
+
+  await page.locator('.view-line').getByText('rml', { exact: true }).first().hover();
+  await expect(page.locator('.monaco-hover:visible')).toContainText('Give the version of the modelling language.');
+
+  await page.locator('.editor-container .view-lines').click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('ent');
+  await page.locator('.suggest-widget').getByText('entity', { exact: true }).first().click();
+  await expect(page.locator('.editor-container .view-lines')).toContainText('entity Name');
+});
+
 function cleanResponse(body: AnalyzeRequestBody) {
   const projections = (body.projections ?? []).map((request) => ({
     id: request.id,

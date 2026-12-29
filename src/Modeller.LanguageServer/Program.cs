@@ -21,6 +21,7 @@ internal sealed class RmlLspServer(Stream input, Stream output, string? workspac
     private readonly ConcurrentDictionary<string, RmlWorkspaceDocument> documents = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim writes = new(1, 1);
     private bool shutdown;
+    private bool clientSupportsSnippets;
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
@@ -47,6 +48,7 @@ internal sealed class RmlLspServer(Stream input, Stream output, string? workspac
         switch (method)
         {
             case "initialize":
+                clientSupportsSnippets = SupportsSnippets(parameters);
                 await RespondAsync(id!.Value, new { capabilities = new {
                     textDocumentSync = 2,
                     completionProvider = new { triggerCharacters = new[] { "\"", " " } },
@@ -90,11 +92,26 @@ internal sealed class RmlLspServer(Stream input, Stream output, string? workspac
         _ = documents[uri.AbsoluteUri];
         return new { isIncomplete = false, items = RmlLanguageService.Complete(documents.Values, uri, position).Select(item => new {
             label = item.Label, kind = item.Kind == "keyword" ? 14 : 6, detail = item.Detail,
-            textEdit = new { range = new { start = new { line = position.Line, character = item.ReplacementStartColumn - 1 }, end = new { line = position.Line, character = position.Character } }, newText = item.InsertText }
+            documentation = item.Documentation is null ? null : new { kind = "markdown", value = item.Documentation },
+            insertTextFormat = InsertsSnippet(item) ? 2 : 1,
+            textEdit = new { range = new { start = new { line = position.Line, character = item.ReplacementStartColumn - 1 }, end = new { line = position.Line, character = position.Character } }, newText = InsertsSnippet(item) ? item.Snippet : item.InsertText }
         }) };
+    }
+    private bool InsertsSnippet(RmlCompletion item) => clientSupportsSnippets && item.Snippet is not null;
+    private static bool SupportsSnippets(JsonElement parameters)
+    {
+        var node = parameters;
+        foreach (var name in new[] { "capabilities", "textDocument", "completion", "completionItem", "snippetSupport" })
+        {
+            if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(name, out node)) return false;
+        }
+        return node.ValueKind == JsonValueKind.True;
     }
     private object? Hover(JsonElement parameters)
     {
+        if (documents.TryGetValue(Uri(parameters).AbsoluteUri, out var document) &&
+            RmlLanguageService.KeywordHover(document, Position(parameters)) is { } keyword)
+            return new { contents = new { kind = "markdown", value = keyword.Detail }, range = Range(keyword.Range) };
         var hover = RmlLanguageService.Hover(Analysis(default), Uri(parameters), Position(parameters));
         return hover is null ? null : new { contents = new { kind = "markdown", value = $"**{hover.Title}**\n\n{hover.Detail}" }, range = Range(hover.Range) };
     }

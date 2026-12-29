@@ -1,6 +1,6 @@
 ---
 title: when block
-description: Combine facts in a rule expression.
+description: List the facts that must all be true.
 ---
 
 A `when` block is valid inside a `rule`. RML 1.0 supports only `when all`. Each nested `fact` is a quoted reference to a declared fact.
@@ -11,3 +11,9 @@ when all
   fact "Stock allocated"
 end
 ```
+
+## When to use it
+
+Use it to say which facts permit the action.
+
+Do not add a fact that prevents the action. If you read the rule aloud, it must make sense.

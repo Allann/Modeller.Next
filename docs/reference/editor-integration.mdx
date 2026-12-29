@@ -46,6 +46,16 @@ The editor is expected to reproject after an accepted semantic operation.
 **Remove from view** and **Delete from model** remain distinct typed requests as
 defined by the [projection reference](/docs/reference/diagram-projections).
 
+## Keyword help
+
+`RmlKeywordCatalog` contains one description for each RML keyword: its purpose,
+when to use it, when not to use it, an example and a link. Hover, completion and
+the [block reference pages](/docs/reference/rml-blocks) use the same words, and a
+test compares the pages with the catalog. Change the catalog first, then the page.
+
+Completion inserts a full block when the rest of the line is empty and the editor
+supports snippets.
+
 ## Legacy disposition
 
 Legacy VS Code workflows may be adapted when they call this interface. Direct

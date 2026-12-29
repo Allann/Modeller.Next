@@ -1,6 +1,6 @@
 ---
 title: lifecycle block
-description: Declare the valid stages of an entity.
+description: Describe the steps that an entity moves through.
 ---
 
 A `lifecycle` is valid inside an `entity`. Add one or more `stage` statements.
@@ -13,3 +13,9 @@ entity Order
   end
 end
 ```
+
+## When to use it
+
+Use it when the business does something different at each step.
+
+Do not use it for a choice that a person makes. Use an enumeration for that.

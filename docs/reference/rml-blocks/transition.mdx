@@ -1,6 +1,6 @@
 ---
 title: transition block
-description: Declare a lifecycle change caused by a behaviour.
+description: Move the entity from one stage to the next stage.
 ---
 
 A `transition` is valid inside a `behaviour`. It requires `lifecycle`, `from`, `to`, and `outcome` references.
@@ -13,3 +13,9 @@ transition Place order
   outcome "Order placed"
 end
 ```
+
+## When to use it
+
+Use it when an outcome changes the step that the entity is in.
+
+Do not add one for an outcome that changes nothing. A refused loan stays where it is.

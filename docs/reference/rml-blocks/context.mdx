@@ -1,6 +1,6 @@
 ---
 title: context block
-description: Declare the bounded context and its version.
+description: Give the model a name and a version.
 ---
 
 One workspace has one `context` block. It is a document-root block and requires one `version` statement.
@@ -11,3 +11,9 @@ context Ordering
   version 1.0.0
 end
 ```
+
+## When to use it
+
+Use one context for one part of the business in which each word has one meaning.
+
+Do not make a context for each file. A context can continue in many files.

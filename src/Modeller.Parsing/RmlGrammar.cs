@@ -3,7 +3,11 @@ using System.Collections.Immutable;
 namespace Modeller.Parsing;
 
 public sealed record RmlDeclaredSymbol(string Name, string Kind);
-public sealed record RmlCompletionCandidate(string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn);
+/// <param name="Documentation">Markdown help for a keyword, or null.</param>
+/// <param name="Snippet">A full block with TextMate placeholders, or null when only <paramref name="InsertText"/> is correct.</param>
+public sealed record RmlCompletionCandidate(
+    string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn,
+    string? Documentation = null, string? Snippet = null);
 
 public static class RmlGrammar
 {
@@ -155,14 +159,21 @@ public static class RmlGrammar
         else
         {
             var prefix = statement;
+            var isRestOfLineEmpty = string.IsNullOrWhiteSpace(line[before.Length..]);
             candidates = AllowedStatements(parent)
                 .Where(item => item.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .Select(item => new RmlCompletionCandidate(
-                    item, "keyword", $"Valid inside {parent ?? "the document root"}.", item, indentation + 1));
+                .Select(item => KeywordCandidate(item, parent, indentation + 1, isRestOfLineEmpty));
         }
 
         return candidates.DistinctBy(item => (item.Kind, item.Label))
             .OrderBy(item => item.Label, StringComparer.OrdinalIgnoreCase).ToImmutableArray();
+    }
+
+    private static RmlCompletionCandidate KeywordCandidate(string keyword, string? parent, int startColumn, bool canInsertBlock)
+    {
+        var help = RmlKeywordCatalog.Find(parent, keyword);
+        return new(keyword, "keyword", help?.Purpose ?? $"Valid inside {parent ?? "the document root"}.", keyword, startColumn,
+            help?.ToMarkdown(), canInsertBlock ? help?.Snippet : null);
     }
 
     public static ImmutableArray<RmlDeclaredSymbol> Declarations(
