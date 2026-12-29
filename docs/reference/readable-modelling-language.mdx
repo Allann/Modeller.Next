@@ -82,6 +82,22 @@ expressions, and canonical validation failures return stable diagnostics mapped
 to RML source. Parsing retains the existing character, statement, token,
 cancellation, and package-relative path limits.
 
+Each diagnostic for a mistake in a statement or a reference gives the line of the
+mistake. When the grammar has a fixed list of statements or values, the message
+also gives that list, or the nearest correct word:
+
+| Mistake | Code | Message |
+| --- | --- | --- |
+| `entiti Order` | `rml.statement.unexpected` | `'entiti' is not valid inside 'the document root'. Did you mean 'entity'?` |
+| `type yesno` in a fact | `rml.fact.type-unknown` | `'yesno' is not a fact type. Use truth, text, number, date.` |
+| `type strng` in a field | `rml.field.type-unknown` | `'strng' is not a field type. Did you mean 'string'?`, then the list of types |
+| `cardinality lots` | `rml.relationship.cardinality-unknown` | `'lots' is not a cardinality. Use one, many.` |
+| `type` two times in a field | `rml.statement.duplicate` | `'field' can have only one 'type'.` |
+
+The compiler reports independent mistakes together, to a maximum of 100. It checks
+references only after all blocks have a correct structure, so a new set of
+diagnostics can show after you correct a misspelled statement or a missing `end`.
+
 ## Editor support
 
 The repository extension under `editors/vscode-modeller` provides:

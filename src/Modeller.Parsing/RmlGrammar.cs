@@ -107,6 +107,10 @@ public static class RmlGrammar
         [("rule", "when")] = [("all", "Every fact in the block must be true.")],
     };
 
+    /// <summary>The fixed values that a statement accepts, or none when the author chooses the value.</summary>
+    public static ImmutableArray<string> AllowedValues(string parent, string statement) =>
+        [.. FixedValues.GetValueOrDefault((parent, statement), []).Select(item => item.Value)];
+
     public static ImmutableArray<RmlCompletionCandidate> Complete(
         IEnumerable<SourceDocument> documents,
         string activeDocument,
