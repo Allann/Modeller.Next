@@ -1,54 +1,45 @@
 ---
 title: Install Modeller
-description: Install Modeller as a global or repository-local .NET tool.
+description: Build the Modeller CLI from source and install it as a .NET tool.
 ---
 
 # Install Modeller
 
-Modeller is distributed as the `Modeller.Cli` .NET tool and exposes the
-`modeller` command. You need the
-[.NET 10 SDK](https://dotnet.microsoft.com/download). Install the tool globally
-for interactive use:
+Modeller is the `Modeller.Cli` .NET tool, and it gives you the `modeller` command.
+The tool is not published on NuGet.org yet, so you build it from source.
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and
+[Git](https://git-scm.com/downloads).
+
+## Install
+
+Run these commands in the folder that contains your projects:
 
 ```powershell
-dotnet tool install --global Modeller.Cli
+git clone https://github.com/Allann/Modeller.Next.git
+dotnet pack Modeller.Next/src/Modeller.Cli -c Release -o modeller-packages
+dotnet tool install --global Modeller.Cli --prerelease --source modeller-packages
 modeller --help
 ```
 
-Update or remove it with:
+A package that you build has the version `0.0.0-local`, which is a prerelease
+version. For this reason, the command needs `--prerelease`. With `--source`, the
+tool can come only from your own build.
+
+## Update
+
+Each build has the same version, so `dotnet tool update` does not replace the
+tool. Remove it and install it again:
 
 ```powershell
-dotnet tool update --global Modeller.Cli
+git -C Modeller.Next pull
+dotnet pack Modeller.Next/src/Modeller.Cli -c Release -o modeller-packages
+dotnet tool uninstall --global Modeller.Cli
+dotnet tool install --global Modeller.Cli --prerelease --source modeller-packages
+```
+
+## Remove
+
+```powershell
 dotnet tool uninstall --global Modeller.Cli
 ```
-
-For a team or CI pipeline, pin a version in the repository instead:
-
-```powershell
-dotnet new tool-manifest
-dotnet tool install Modeller.Cli
-dotnet tool restore
-dotnet tool run modeller --help
-```
-
-Use `dotnet tool run modeller` wherever the remaining guides show `modeller`.
-
-## Prerelease versions
-
-Released versions are on
-[NuGet.org](https://www.nuget.org/packages/Modeller.Cli). The install command
-ignores prerelease versions unless you ask for them:
-
-```powershell
-dotnet tool install --global Modeller.Cli --prerelease
-```
-
-Package maintainers can test a locally packed build with:
-
-```powershell
-dotnet pack src/Modeller.Cli -c Release -o artifacts/packages
-dotnet tool install --global Modeller.Cli --add-source artifacts/packages
-```
-
-The last example is contributor/release verification, not the normal user
-installation path.

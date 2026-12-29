@@ -17,20 +17,27 @@ git init
 code .
 ```
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and VS Code.
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download),
+[Git](https://git-scm.com/downloads), and VS Code.
 
 ## 2. Install Modeller
 
-Install the released CLI as a .NET global tool:
+The CLI is not published as a package yet, so you build it from source. Run these
+commands in your project folder. They put the source next to your project, not in
+it:
 
 ```powershell
-dotnet tool install --global Modeller.Cli
+cd ..
+git clone https://github.com/Allann/Modeller.Next.git
+dotnet pack Modeller.Next/src/Modeller.Cli -c Release -o modeller-packages
+dotnet tool install --global Modeller.Cli --prerelease --source modeller-packages
+cd Acme.Bookings
 modeller --help
 ```
 
-If it is already installed, run `dotnet tool update --global Modeller.Cli`.
-See [Install Modeller](/docs/getting-started/install-modeller) for local-tool and
-prerelease options.
+See [Install Modeller](/docs/getting-started/install-modeller) to update or remove
+the tool. If you do not want to install anything, use the
+[playground](https://modeller.website/playground?tutorial=1) in your browser.
 
 ## 3. Initialize and write the definition
 

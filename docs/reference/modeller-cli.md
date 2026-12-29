@@ -11,14 +11,10 @@ contracts used by other integrations. It is implemented with
 
 ## Installation
 
-```powershell
-dotnet tool install --global Modeller.Cli
-modeller --help
-```
-
-For repository-pinned installation and prerelease feeds, see
-[Install Modeller](/docs/getting-started/install-modeller). Running with
-`dotnet run --project src/Modeller.Cli --` is a contributor workflow only.
+The CLI is not published as a package yet. To build it from source and install the
+`modeller` command, see [Install Modeller](/docs/getting-started/install-modeller).
+Running with `dotnet run --project src/Modeller.Cli --` is a contributor workflow
+only.
 
 ## Commands
 
