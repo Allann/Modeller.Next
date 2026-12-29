@@ -6,7 +6,9 @@ description: Install Modeller as a global or repository-local .NET tool.
 # Install Modeller
 
 Modeller is distributed as the `Modeller.Cli` .NET tool and exposes the
-`modeller` command. Install it globally for interactive use:
+`modeller` command. You need the
+[.NET 10 SDK](https://dotnet.microsoft.com/download). Install the tool globally
+for interactive use:
 
 ```powershell
 dotnet tool install --global Modeller.Cli
@@ -31,12 +33,14 @@ dotnet tool run modeller --help
 
 Use `dotnet tool run modeller` wherever the remaining guides show `modeller`.
 
-## Prerelease or private package feed
+## Prerelease versions
 
-If the package is not on NuGet.org, add the feed supplied with the release:
+Released versions are on
+[NuGet.org](https://www.nuget.org/packages/Modeller.Cli). The install command
+ignores prerelease versions unless you ask for them:
 
 ```powershell
-dotnet tool install --global Modeller.Cli --add-source <package-source>
+dotnet tool install --global Modeller.Cli --prerelease
 ```
 
 Package maintainers can test a locally packed build with:

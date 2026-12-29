@@ -10,7 +10,15 @@
     <PackageTags>modelling;code-generation;cli;dotnet-tool</PackageTags>
     <RepositoryUrl>https://github.com/Allann/Modeller.Next</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://modeller.wiki</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The release workflow sets the version from the tag. This value marks a package that somebody packed locally. -->
+    <Version Condition="'$(Version)' == ''">0.0.0-local</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../Modeller.Parsing/Modeller.Parsing.csproj" /><ProjectReference Include="../Modeller.Generation/Modeller.Generation.csproj" /><ProjectReference Include="../Modeller.Rendering/Modeller.Rendering.csproj" /><ProjectReference Include="../Modeller.Output/Modeller.Output.csproj" /><ProjectReference Include="../Modeller.Configuration/Modeller.Configuration.csproj" /><ProjectReference Include="../Modeller.GenerationWorkflow/Modeller.GenerationWorkflow.csproj" /><ProjectReference Include="../Modeller.Templates/Modeller.Templates.csproj" /><ProjectReference Include="../Modeller.Projections/Modeller.Projections.csproj" /><ProjectReference Include="../Modeller.Workspace/Modeller.Workspace.csproj" /></ItemGroup>
   <ItemGroup><PackageReference Include="System.CommandLine" /></ItemGroup>
 </Project>
