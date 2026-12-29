@@ -5,9 +5,9 @@
   "description": "Local definition design tool for Modeller — workspace explorer, readable-source editor with live LSP diagnostics.",
   "main": "electron-dist/main.js",
   "scripts": {
-    "predev": "node scripts/copy-grammars.mjs && npm run server:build",
+    "predev": "node scripts/copy-grammars.mjs && node scripts/copy-tutorial.mjs && npm run server:build",
     "dev": "tsx server.ts",
-    "prebuild": "node scripts/copy-grammars.mjs",
+    "prebuild": "node scripts/copy-grammars.mjs && node scripts/copy-tutorial.mjs",
     "build": "next build",
     "start": "cross-env NODE_ENV=production tsx server.ts",
     "lint": "eslint .",

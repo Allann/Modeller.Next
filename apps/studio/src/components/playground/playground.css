@@ -99,3 +99,26 @@
 
 .playground-docs-link { align-self: center; color: inherit; font-size: .8rem; opacity: .8; text-decoration: none; }
 .playground-docs-link:hover { opacity: 1; text-decoration: underline; }
+
+.playground-tutorial-link { border: 1px solid var(--modeller-line); border-radius: .4rem; color: inherit; font-size: .8rem; padding: .3rem .75rem; text-decoration: none; }
+.playground-tutorial-link:hover { background: color-mix(in srgb, var(--modeller-mint) 16%, transparent); }
+
+.tutorial { border-right: 1px solid var(--modeller-line); font-size: .85rem; height: 100%; line-height: 1.45; overflow: auto; padding: 1rem; }
+.tutorial h2 { font-size: 1.1rem; margin: 0 0 .4rem; }
+.tutorial h3 { font-size: .85rem; margin: 1rem 0 .3rem; }
+.tutorial p { margin: 0 0 .7rem; }
+.tutorial summary { cursor: pointer; margin-bottom: .4rem; }
+.tutorial blockquote { border-left: 3px solid var(--modeller-mint); margin: 0 0 .7rem; padding-left: .7rem; }
+.tutorial pre { border: 1px solid var(--modeller-line); border-radius: .35rem; font-size: .75rem; margin: 0 0 .7rem; overflow: auto; padding: .5rem; }
+.tutorial > a { color: inherit; display: block; margin-top: .6rem; }
+.tutorial-progress { font-size: .75rem; opacity: .7; }
+.tutorial p.tutorial-progress { margin: 0; }
+.tutorial-question { font-weight: 700; }
+.tutorial-checks { list-style: none; margin: 0 0 .7rem; padding: 0; }
+.tutorial-checks li { display: flex; gap: .5rem; padding: .2rem 0; }
+.tutorial-checks li.done span { color: var(--modeller-teal-bright); font-weight: 700; }
+.tutorial-result { font-weight: 600; min-height: 1.45em; }
+.tutorial-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tutorial-actions button { background: transparent; border: 1px solid var(--modeller-line); border-radius: .4rem; color: inherit; cursor: pointer; font-size: .8rem; padding: .3rem .75rem; }
+.tutorial-actions button.primary:not(:disabled) { background: color-mix(in srgb, var(--modeller-mint) 28%, transparent); font-weight: 700; }
+.tutorial-actions button:disabled { cursor: default; opacity: .5; }

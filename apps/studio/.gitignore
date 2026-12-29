@@ -4,6 +4,7 @@ node_modules
 .next-playground-local
 server-bin
 public/grammars
+public/tutorial
 *.tsbuildinfo
 test-results
 playwright-report

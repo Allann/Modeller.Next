@@ -7,6 +7,7 @@ on:
     paths:
       - "apps/studio/**"
       - "samples/child-care/**"
+      - "docs/guides/learn-to-model/**"
       - ".github/workflows/studio-tests.yml"
 
 permissions:

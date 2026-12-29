@@ -11,10 +11,12 @@ import '@/components/workbench/workbench.css';
 import { useViewRootSelection } from '@/lib/useViewRootSelection';
 import './playground.css';
 import { PlaygroundEditor, applyDiagnosticMarkers } from './PlaygroundEditor';
+import { TutorialPanel } from './TutorialPanel';
 import { StatusBanner, type Notice } from './StatusBanner';
 import { GenerationPreview } from '@/components/workbench/GenerationPreview';
 import { DiagramGenerationTabs, type DiagramGenerationTab } from '@/components/workbench/DiagramGenerationTabs';
-import { loadDraft, resetToExample, saveDraft, type PlaygroundDraft } from '@/lib/playground/session-store';
+import { isTutorial, loadDraft, loadTutorialStep, resetToExample, saveDraft, saveTutorialStep, type PlaygroundDraft } from '@/lib/playground/session-store';
+import { OWN_MODEL_STEP, fetchAnswer, type TutorialModel } from '@/lib/playground/tutorial';
 import {
   analyzeWorkspace,
   completeWorkspace,
@@ -96,9 +98,18 @@ const MODEL_GROUPS: ReadonlyArray<{ label: string; kinds: readonly string[] }> =
   { label: 'Behaviours', kinds: ['Behaviour'] },
 ];
 
+// What the page shows differently in the tutorial, which needs room for its own panel.
+const PLAYGROUND_MODE = { href: '?tutorial=1', link: 'Learn to model', reset: 'Reset example', filesSize: '20', filesMinSize: '12', editorSize: '55' };
+const TUTORIAL_MODE = { href: '?', link: 'Leave the tutorial', reset: 'Clear the model', filesSize: '14', filesMinSize: '8', editorSize: '37' };
+
 export function PlaygroundWorkbench() {
   const [draft, setDraft] = useState<PlaygroundDraft>(() => loadDraft());
   const [draftRevision, setDraftRevision] = useState(0);
+  // Undefined when the playground is not in the tutorial.
+  const [tutorialStep, setTutorialStep] = useState<number | undefined>(() => (isTutorial() ? loadTutorialStep() : undefined));
+  const mode = tutorialStep === undefined ? PLAYGROUND_MODE : TUTORIAL_MODE;
+  const [validModel, setValidModel] = useState<TutorialModel | undefined>();
+  const [draftBeforeAnswer, setDraftBeforeAnswer] = useState<PlaygroundDraft | undefined>();
   const [activePath, setActivePath] = useState<string | undefined>(() => draft.documents[0]?.path);
   const [openPaths, setOpenPaths] = useState<string[]>(() => (draft.documents[0] ? [draft.documents[0].path] : []));
   const { view, setView, rootId, setRootId } = useViewRootSelection<ViewKind>('Lifecycle');
@@ -195,6 +206,9 @@ export function PlaygroundWorkbench() {
       setProjection(response.projections[0]);
       applyDiagnosticMarkers(response.diagnostics, response.hints);
       setDiagnosticCount(response.diagnostics.length);
+      if (response.diagnostics.length === 0) {
+        setValidModel({ outline: response.outline ?? [], hints: response.hints ?? [], documents: draft.documents });
+      }
       setStatus('idle');
       setErrorMessage(undefined);
       capture('analysis_completed', { outcome: 'succeeded' });
@@ -325,10 +339,38 @@ export function PlaygroundWorkbench() {
     setProjection(undefined);
   };
 
+  const onTutorialStepChange = (step: number) => {
+    const changesModel = (step === OWN_MODEL_STEP) !== (tutorialStep === OWN_MODEL_STEP);
+    saveTutorialStep(step);
+    setTutorialStep(step);
+    setDraftBeforeAnswer(undefined);
+    if (changesModel) {
+      setValidModel(undefined);
+      loadSharedDraft(loadDraft());
+    }
+  };
+
+  const onShowAnswer = async (step: number) => {
+    setUiNotice(undefined);
+    try {
+      const answer = await fetchAnswer(step);
+      setDraftBeforeAnswer(draft);
+      loadSharedDraft({ ...draft, documents: [answer], identity: EPHEMERAL_IDENTITY });
+    } catch (error) {
+      setUiNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Could not load the answer.' });
+    }
+  };
+
+  const onRestoreOwnModel = () => {
+    if (draftBeforeAnswer) loadSharedDraft(draftBeforeAnswer);
+    setDraftBeforeAnswer(undefined);
+  };
+
   const onReset = () => {
     capture('example_loaded');
     setUiNotice(undefined);
     setShareUrl(undefined);
+    setDraftBeforeAnswer(undefined);
     loadSharedDraft(resetToExample());
   };
 
@@ -461,6 +503,9 @@ export function PlaygroundWorkbench() {
           <span className="mark">M</span> Modeller Playground
         </div>
         <div className="playground-actions">
+          <a className="playground-tutorial-link" href={mode.href}>
+            {mode.link}
+          </a>
           <a className="playground-docs-link" href="https://modeller.wiki/docs/reference/readable-modelling-language" target="_blank" rel="noreferrer">
             RML syntax reference
           </a>
@@ -471,7 +516,7 @@ export function PlaygroundWorkbench() {
             {downloading ? 'Downloading…' : 'Download workspace'}
           </button>
           <button className="playground-reset-btn" onClick={onReset}>
-            Reset example
+            {mode.reset}
           </button>
         </div>
       </div>
@@ -489,7 +534,23 @@ export function PlaygroundWorkbench() {
         )}
       </div>
       <Group orientation="horizontal" className="panel-group" elementRef={groupElementRef}>
-        <Panel defaultSize="20" minSize="12">
+        {tutorialStep !== undefined && (
+          <>
+            <Panel defaultSize="24" minSize="16">
+              <TutorialPanel
+                step={tutorialStep}
+                model={validModel}
+                hasProblems={diagnosticCount > 0}
+                answerShown={!!draftBeforeAnswer}
+                onStepChange={onTutorialStepChange}
+                onShowAnswer={() => void onShowAnswer(tutorialStep)}
+                onRestoreOwnModel={onRestoreOwnModel}
+              />
+            </Panel>
+            <Separator className="resize-handle" />
+          </>
+        )}
+        <Panel defaultSize={mode.filesSize} minSize={mode.filesMinSize}>
           <div className="explorer">
             <section className="file-explorer" aria-label="Files">
               <h2>Files</h2>
@@ -518,7 +579,7 @@ export function PlaygroundWorkbench() {
           </div>
         </Panel>
         <Separator className="resize-handle" />
-        <Panel defaultSize="55" minSize="25">
+        <Panel defaultSize={mode.editorSize} minSize="25">
           <div className="center">
             <EditorTabs openPaths={openPaths} activePath={activePath} onSelect={setActivePath} onClose={closeDocument} />
             <PlaygroundEditor key={draftRevision} documents={draft.documents} activePath={activePath} onChange={onDocumentChange} navigationTarget={navigationTarget} provideCompletions={provideCompletions} provideHover={provideHover} />
