@@ -1,0 +1,185 @@
+---
+title: "Step 7: Your own model"
+description: Use the same questions on a new story, then compare your model with a sample answer.
+---
+
+You now know all the questions. Use them on a new story, without help.
+
+## The story
+
+> We repair bicycles. A customer brings a bicycle, and we write down the customer's name and telephone number, which bicycle it is, and the date. Each repair is standard or urgent. A repair can have many tasks, for example "Replace the chain". The repair waits until a mechanic starts it. We start only if the customer accepted the price. If not, we do not start. The repair is finished when the customer collects the bicycle.
+
+## The questions
+
+Write the answers in plain words first. Write the model after that.
+
+1. What do you track one by one? What do you need to know about each one? Is an answer always one choice from a fixed list?
+2. What steps does it move through?
+3. What do people do to it?
+4. How can each action end?
+5. What must be true first?
+6. Which things are connected? Does each one have a meaning without its parent?
+
+Open the [library model from step 6](/docs/guides/learn-to-model/6-ownership#the-model-so-far) in the playground, and replace its parts one at a time. Correct the errors after each part, before you start the next one.
+
+## A common mistake: a thing for each noun
+
+```text title="Common mistake"
+entity Mechanic
+end
+```
+
+The story contains the word "mechanic", so it is easy to add one. But ask the question from step 1: does the shop track each mechanic, or need to know something about them? The story does not say so.
+
+**Correction:** leave it out. If the shop later asks "who did this repair?", add it then. A small model that answers real questions is better than a large model that repeats every noun.
+
+## A sample answer
+
+Finish your own model before you open this. Your names can be different, and your model can still be correct.
+
+<details>
+<summary>Show the sample answer</summary>
+
+```text title="model/bicycle-shop.modeller"
+rml 1.0
+
+context Bicycle shop
+  version 1.0.0
+end
+
+entity Customer
+  field Name
+    type text
+  end
+  field Telephone number
+    type text
+  end
+end
+
+enumeration Urgency
+  member Standard
+    value 1
+  end
+  member Urgent
+    value 2
+  end
+end
+
+entity Repair
+  lifecycle Repair steps
+    stage Waiting
+    stage In progress
+    stage Collected
+  end
+  field Bicycle
+    type text
+  end
+  field Received on
+    type date
+  end
+  field Urgency
+    type enumeration "Urgency"
+  end
+  relationship Customer
+    target "Customer"
+    cardinality one
+  end
+  relationship Tasks
+    target "Repair task"
+    cardinality many
+  end
+end
+
+entity Repair task
+  owner "Repair"
+  field Work to do
+    type text
+  end
+end
+
+fact Customer accepted the price
+  type truth
+end
+
+rule Check that the repair can start
+  input "Customer accepted the price"
+  when all
+    fact "Customer accepted the price"
+  end
+  conclusion Repair can start
+  end
+  finding "Customer accepted the price" false repair.price-not-accepted
+end
+
+behaviour Start repair
+  for "Repair"
+  requires "Check that the repair can start"
+  outcome Repair started
+  end
+  outcome Repair not started
+  end
+  transition Repair work begins
+    lifecycle "Repair steps"
+    from "Waiting"
+    to "In progress"
+    outcome "Repair started"
+  end
+end
+
+behaviour Collect bicycle
+  for "Repair"
+  outcome Bicycle collected
+  end
+  transition Repair is closed
+    lifecycle "Repair steps"
+    from "In progress"
+    to "Collected"
+    outcome "Bicycle collected"
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCpVVO5PTMBD-KxrVl0AoU5KKBmbCwRWEQpE3tuZkyUirhEzm_jurhx1f7CNQavXt69vXhR_5evXAKytDCwY9X_-48E5gw9e8tRXod3slz1LDwje2WyaRBscfuLQGSYNwrtVstXy_MzuThL-RfcxKLCrtDGNHcF5ZE2ERCKaKaFJXeGab4NG24CLwoEBX7LNoIb4Yw3MHLJqMz6TWYx5BQ9dYA8yEdp-15_CDL0rQCYxRfHM1GHmOkBaiLvuKwlTCVdnIUegAbDVyWWBJEcegD1M_KactdEKlmLQ6QCYjy5hH6Hy24VHUwJ6EQmXqseiTYZ2ztQP_CrmxRL5EqCZsFMLvkbYFCeoIFbNmBK0EwgQ6IqnAxhTueP_PR5oOdPr2jepelZUsCMIj6Q1inj8k0a6M0JE1quZb1h6Ff_Y3pgqhSF9z1lphzn8tT9YkhD0Zqm5vMNvKLDxZ98zQssre6a-DkDikzISU0FGdGDZAlVQy5ZWVXcBmUHOBGmPTgCQvjcCEdzk4KUwsu0uulOnCmL05DynsUwOGCa1zuCmqf9AqjNP4Sh3SpG5nghj6wxDH9T275Fz7PptlEi6MxUWPHTjYQyOOyoY0hg6LRvJkb6vi4FdQNBbR-R3WEt4GlBThdfbo59X43AAowBkQOmG8whEvp9gXe6iVKU15HfOhL_Ogl8Y8ONvSVz_rRUqdtePjYS_yPqqRrRwTv-27K3llObD9dRVM-esN9wtazmyUabbKM6mth-q_cp3JK-V73WKTbKdh3STMX36m03NQdciriK8vnDZRWUwbOkCOmv57Pjh0nejk0LXStlZS6C8BaY621sa7VbSgon8K9KA0kFSDcGaBdpFuHX95-QNtuGDkJAcAAA)
+
+</details>
+
+## Compare your model
+
+- **Bicycle is a field in the sample.** The shop only writes down which bicycle it is. If the shop keeps a history for each bicycle, then it is a thing, and `entity Bicycle` is correct. Ask the shop.
+- **Urgency is a list, not a step.** A repair does not move from standard to urgent as part of the work.
+- **`Repair not started` is an ending.** The repair stays in `Waiting`, so the ending has no `transition`.
+- **The fact is positive.** `Customer accepted the price` is `true` when the repair can start.
+- **A task belongs to its repair.** A customer does not: they can come back with a different bicycle.
+
+The **Lifecycle** diagram of the sample is:
+
+```mermaid
+flowchart LR
+    W[Waiting] -- Repair work begins --> P[In progress]
+    P -- Repair is closed --> C[Collected]
+```
+
+If your diagram has a different arrow, read the story again and find the sentence that decides which one is correct.
+
+## All the questions and their names
+
+Keep this table near you when you model a real business.
+
+| Question | You write | Name of the idea |
+| --- | --- | --- |
+| What do you track one by one? | [`entity`](/docs/reference/rml-blocks/entity) | Entity |
+| What do you need to know about each one? | [`field`](/docs/reference/rml-blocks/field) | Field |
+| Is it always one choice from a fixed list? | [`enumeration`](/docs/reference/rml-blocks/enumeration) | Enumeration |
+| What steps does it move through? | [`lifecycle`](/docs/reference/rml-blocks/lifecycle) | Lifecycle |
+| What do people do to it? | [`behaviour`](/docs/reference/rml-blocks/behaviour) | Behaviour |
+| How can that action end? | [`outcome`](/docs/reference/rml-blocks/outcome) | Outcome |
+| What must be true first? | [`fact`](/docs/reference/rml-blocks/fact) and [`rule`](/docs/reference/rml-blocks/rule) | Requirement |
+| Which things are connected? | [`relationship`](/docs/reference/rml-blocks/relationship) | Relationship |
+| Does it have a meaning without its parent? | [`owner`](/docs/reference/rml-blocks/entity) | Aggregate |
+
+## Where to go next
+
+- [Quick start](/docs/getting-started/quick-start): make a model in your own project folder.
+- [Create a definition](/docs/getting-started/create-definition): divide a model into more than one file.
+- [RML block syntax](/docs/reference/rml-blocks): find the exact syntax of each block.
+- [Child Care reference project](/docs/reference/reference-project): read a larger, realistic model.

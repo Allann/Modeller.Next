@@ -1,0 +1,193 @@
+---
+title: "Step 6: Ownership"
+description: Connect things, and decide which of them belong to a parent.
+---
+
+## The question
+
+**Which things are connected?**
+
+A loan is for one member, and it can contain many books. Write each connection as a `relationship`. Give its `target`, and say if there is `one` or `many`:
+
+```text
+relationship Borrower
+  target "Member"
+  cardinality one
+end
+relationship Items
+  target "Loan item"
+  cardinality many
+end
+```
+
+`Loan item` is a new thing: one book in one loan.
+
+**Does it have a meaning without its parent?**
+
+Ask this question for each connected thing:
+
+- Remove the loan. Does the **member** still have a meaning? Yes. The member can come back tomorrow.
+- Remove the loan. Does the **loan item** still have a meaning? No. "The second book of a loan that does not exist" is nothing.
+
+Thus the loan item belongs to the loan. Write that with `owner`:
+
+```text
+entity Loan item
+  owner "Loan"
+  field Book title
+    type text
+  end
+end
+```
+
+`Member` gets no `owner`. It is connected to a loan, but it does not belong to it.
+
+## The model so far
+
+This is the full library model.
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  lifecycle Loan steps
+    stage Requested
+    stage Active
+    stage Returned
+  end
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+  relationship Borrower
+    target "Member"
+    cardinality one
+  end
+  relationship Items
+    target "Loan item"
+    cardinality many
+  end
+end
+
+entity Loan item
+  owner "Loan"
+  field Book title
+    type text
+  end
+end
+
+fact Member has no overdue books
+  type truth
+end
+
+rule Check that the member can borrow
+  input "Member has no overdue books"
+  when all
+    fact "Member has no overdue books"
+  end
+  conclusion Member can borrow
+  end
+  finding "Member has no overdue books" false loan.overdue-books
+end
+
+behaviour Approve loan
+  for "Loan"
+  requires "Check that the member can borrow"
+  outcome Loan approved
+  end
+  outcome Loan refused
+  end
+  transition Loan becomes active
+    lifecycle "Loan steps"
+    from "Requested"
+    to "Active"
+    outcome "Loan approved"
+  end
+end
+
+behaviour Return loan
+  for "Loan"
+  outcome Loan returned
+  end
+  transition Loan is closed
+    lifecycle "Loan steps"
+    from "Active"
+    to "Returned"
+    outcome "Loan returned"
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCo1VyW7cMAz9FULnJG16nFuSXgqkLZBDL50eNDI9FiqLrpZJB0H-vdQyXmZpcjFg8vGJfCLFF7ETq9sr0ZCKPdrgxernixhk6MRK9NSg-WD0xkm3v8l_Bp24EopsYDBDXG_g9ubj2q5tNv4N8FjwawuwQ-c12YRIGLRNAnKkDnv4iv0GXYK1Gk0D32SP6Q8g7AeExJV-c9ABU2J8p4cMmsHRcv5OhnTcWhzjxMg05jDBz5D22QR3TTShHLKTJiLczjKqmIdOm2aO-XR6Vq73kaRNLqNbVHtlMFvABxx8ifdBbhGe8E9EtjZz450KeodLWIjOFtRCozEeyM4EamTAE-znODmOcAA0JHmkmUU5NFmzLNY9OUfP5Qo5WLothlH7IjmAkq7RTJIUIIuXuL4E7P0RUZZHs-McVy_t_j9Clzj207PlSypkhadUfk_0GxhuLvZcJW2lCrVFoJMeLAFxXzes3IY5ctIl2MXQjWEu8gU_dKj4lE4G_uChYxSnt8napVhthzjJdv6InPdzhxakMSXfnNY7oqrYPJzKRD-1-1EWY1dYVnj7FjGfbjyCYU1vquu6ilHL32And5oiz9AwOMZkcD6CltfhuF21Q8_GN-XKARSDor5Ojyzs8ylY-B220S_cwUnrdR78jNhgQnuQswmbRrR2YRnS2oato54d05xWeyC21kGtpkMulWbM9uQ9mvQqc31RrqPqTt6A4_K0B2XIH16Td1W2rCGXNb425wtzC_dUmHj9lbdFq7exvLZi9SK2aOvb-8A7w7HyP8qi4IXCq4IXjKGtVtJ8j4GH44korZoahQ37WcZWG2SrQensdaDrvJ7E6-s_13Y2AtIGAAA)
+
+## What you get
+
+Select the **Structural** diagram and the root **Library**. The things are now connected:
+
+```mermaid
+flowchart LR
+    Loan -- "Borrower (one)" --> Member
+    Loan -- "Items (many)" --> LI[Loan item]
+    LI --> BT[Book title]
+```
+
+This picture leaves out the other fields. The diagram shows connections, but it does not show `owner`. The compiler uses `owner` to check the model: the parent must exist, and two things cannot own each other.
+
+In the generated code, `Loan` now refers to its member and its items:
+
+```csharp
+public sealed record Loan(
+    DateOnly RequestedOn,
+    DateOnly? DueDate,
+    Guid Borrower,
+    IReadOnlyList<Guid> Items
+);
+```
+
+## A common mistake: fields with numbers
+
+```text title="Common mistake"
+field Book 1
+  type text
+end
+field Book 2
+  type text
+  optional
+end
+```
+
+What happens with the third book? You must change the model, the code and the database. Also, there is no place for information about one book in the loan, such as its condition.
+
+**Correction:** when a name needs a number, make a new `entity`, connect it with `cardinality many`, and ask if it needs an `owner`.
+
+## The names for these ideas
+
+- A connection between two things is a relationship.
+- A parent and all the things that belong to it are, in DDD, an *aggregate*. The parent is the *aggregate root*. In this model, `Loan` is the root and contains `Loan item`. `Member` is the root of its own aggregate.
+
+Next: [step 7, Your own model](/docs/guides/learn-to-model/7-your-own-model).

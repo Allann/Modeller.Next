@@ -1,0 +1,142 @@
+---
+title: "Step 1: Things"
+description: Find the things that the business tracks, and what it needs to know about each one.
+---
+
+## The question
+
+**What do you track one by one?**
+
+Read the story again, and look for the things that the librarian must tell apart. Two members can have the same name, but they are two different people. Two loans can start on the same day, but they are two different loans. Thus, the library tracks members and loans.
+
+Write one `entity` for each:
+
+```text
+entity Loan
+```
+
+**What do you need to know about each one?**
+
+Add a `field` for each answer. A field has a name and a type. Add `optional` when there is not always a value. A new loan has no due date, because nobody has approved it.
+
+```text
+field Due date
+  type date
+  optional
+end
+```
+
+**Is the answer always one choice from a fixed list?**
+
+A membership is always `Adult` or `Child`. Write the list as an `enumeration`, then use it as the type of a field:
+
+```text
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+```
+
+```text
+field Membership type
+  type enumeration "Membership type"
+end
+```
+
+Use the words that the librarian uses. Names can contain spaces. Put quotation marks around a name when you refer to something that has its own block.
+
+## The model so far
+
+The first lines give the version of the language, and the name and version of your model.
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCm2SQW_CMAyF_4rlM7B1x94mdmRM4rDLukNoDERyky510FDV_74kZdDBjna-Z_vppccjlsUMtatDQ1Y6LD96bJUcsMTGaeIHNluv_GmRKyaPM6ydlQhHxDcMxeKxspXNzW-B1chXFuBIvjPOJiIxZHUCo9LICV6p2ZJP2M4Qa1irhlIFIKeWIM1KZRb9MqOmO5g2QxOcbLzfK0nrKrzl8DLpcsMV_2dok1vwrAPLuOSoOBAUk4vOzPJgWE-Zp_td2e_KKXt1sqGvQJ2QBmcnNrQSunP9Eq4PNxyAa5MJxX-34vCZY9qZfRhtYtnjnuzZ9DKG5VUt72NCMcmYUUyW3d7Uit-CtEE2zqWMzyrS8b31bmeYYpdJeTsXN8__AofhB5JZEBxLAgAA)
+
+The model does not show which member has which loan. You will connect them in step 6.
+
+## What you get
+
+In the playground, select the **Structural** diagram and the root **Library**:
+
+```mermaid
+flowchart LR
+    Member --> Name
+    Member --> MT[Membership type]
+    Loan --> RO[Requested on]
+    Loan --> DD[Due date]
+    List[Membership type list] --> Adult
+    List --> Child
+```
+
+The **Generated files** tab shows the same things as C#:
+
+```csharp
+public sealed record Loan(
+    DateOnly RequestedOn,
+    DateOnly? DueDate
+);
+```
+
+`optional` became the `?` after `DateOnly`.
+
+## A common mistake: a list that looks like a thing
+
+```text title="Common mistake"
+entity Membership type
+  field Name
+    type text
+  end
+end
+```
+
+Ask the question again: does the library track each membership type one by one? No. `Adult` is only a word that you choose from a list. Nobody asks "which Adult?".
+
+**Correction:** use an `enumeration`, as in the model above. Use an `entity` only when you must tell two of them apart, although all their fields are the same.
+
+## The names for these ideas
+
+- A thing that you track one by one is an [entity](/docs/concepts/ubiquitous-language#entity). It stays the same thing when its fields change.
+- A fixed list of choices is an enumeration.
+
+These words come from a design method with the name Domain-Driven Design (DDD). In this guide you learn each idea first, and its name last.
+
+Next: [step 2, Steps](/docs/guides/learn-to-model/2-steps).

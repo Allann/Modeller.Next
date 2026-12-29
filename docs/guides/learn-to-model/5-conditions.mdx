@@ -1,0 +1,179 @@
+---
+title: "Step 5: Conditions"
+description: Describe what must be true before an action can succeed.
+---
+
+## The question
+
+**What must be true first?**
+
+The model has two endings for `Approve loan`, but it does not say how to choose between them. The librarian gave the condition: the member has no overdue books.
+
+Write it in three parts. First, give the information that you need. It is a `fact`, and here it is true or false:
+
+```text
+fact Member has no overdue books
+  type truth
+end
+```
+
+Second, write a `rule` that uses the fact. `when all` gives the facts that must be true, and `conclusion` gives the answer when they are:
+
+```text
+rule Check that the member can borrow
+  input "Member has no overdue books"
+  when all
+    fact "Member has no overdue books"
+  end
+  conclusion Member can borrow
+  end
+  finding "Member has no overdue books" false loan.overdue-books
+end
+```
+
+The `finding` line gives a reason code. When the fact is `false`, the rule can explain why the loan was refused.
+
+Third, connect the rule to the action:
+
+```text
+requires "Check that the member can borrow"
+```
+
+The rule has its own name, so other actions can also use it. The rule only gives an answer. It does not change the loan.
+
+## The model so far
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  lifecycle Loan steps
+    stage Requested
+    stage Active
+    stage Returned
+  end
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+end
+
+fact Member has no overdue books
+  type truth
+end
+
+rule Check that the member can borrow
+  input "Member has no overdue books"
+  when all
+    fact "Member has no overdue books"
+  end
+  conclusion Member can borrow
+  end
+  finding "Member has no overdue books" false loan.overdue-books
+end
+
+behaviour Approve loan
+  for "Loan"
+  requires "Check that the member can borrow"
+  outcome Loan approved
+  end
+  outcome Loan refused
+  end
+  transition Loan becomes active
+    lifecycle "Loan steps"
+    from "Requested"
+    to "Active"
+    outcome "Loan approved"
+  end
+end
+
+behaviour Return loan
+  for "Loan"
+  outcome Loan returned
+  end
+  transition Loan is closed
+    lifecycle "Loan steps"
+    from "Active"
+    to "Returned"
+    outcome "Loan returned"
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCo1UyW7bQAz9FWLOsVv36FvgHtMWyKGXuoeRRFuDjIbqLE4Nw_9ezmJtTpFcBIh83B7f8CJOYrt5EA3VoUPjndj-uohe-lZsRUcN6k9aVVba8zr9abTiQdRkPIMZYjsNm_XnvdmbZPzr4Snj9wbghNYpMhERMWiaCORI5c_wDbsKbYQdFOoGvssO4x-AP_cIMVf8TUE3TI5xreoTaAJHw_1b6WO5vVjixJBp6GGEv5G0SyZ4bIL2uchJ6oCwmXRUMLtW6WaK-XJfK837RNJEl1YHrM-1xmQB57F3Od55eUR4xj8B2dpMjY-1Vyecw3ywJqNmHA3xQGZCUCM93mG_htGxwAFQH-mRejnPQda-kAatdGAIiDfdcK6K6CUNk1dog2-HMBt45F2L9Qv4Vnr-4I3DmnmoyFp6jbHK9MEPS3y7RFroa4sGpNa53dTWB6IKASzXWgc3CmDRxcCTaZQ5vpeYq2uHoHmj6-JaFTLK-BW28qQosKr63jImgVMJspw-ySM1aHmByqJj47t0pQAKvqau6Enm7FNdzPwWD8HN3N5K41R6CglRYUQ7kBPNjaLNnRbZikK9pY4do3KL3RNbi3SL6dZLSTN0e_dCR76y0v9L12K6u1exHE85qDW52_v60GTzGdJYw_t7ezA7c4-DievvdD8P6hjy_RHbiziiKddox1fUMvM_8-nkE8vHk0-upqOqpf4RPD-OZ6J4fEsUNuxnGg9KI1s1SmtWnlbpYIvr9R-2ssQ25AUAAA)
+
+## What you get
+
+Select the **RuleDecision** diagram and the root **Check that the member can borrow**:
+
+```mermaid
+flowchart LR
+    F[Member has no overdue books] --> C[Member can borrow]
+```
+
+The generated code for the action now contains both conditions, the step and the rule:
+
+```csharp
+public static LoanStage LoanBecomesActive(
+    LoanStage current,
+    CheckThatTheMemberCanBorrowFacts facts) =>
+    current == LoanStage.Requested && CheckThatTheMemberCanBorrow.Determine(facts)
+        ? LoanStage.Active
+        : current;
+```
+
+Read the last line: if a condition is not correct, the loan stays where it is. That is the refused loan from step 4.
+
+## A common mistake: a fact that means the opposite
+
+```text title="Common mistake"
+fact Member has overdue books
+  type truth
+end
+
+rule Check that the member can borrow
+  input "Member has overdue books"
+  when all
+    fact "Member has overdue books"
+  end
+  conclusion Member can borrow
+  end
+end
+```
+
+This model has no errors, but it is wrong. Read it aloud: "When the member has overdue books, the member can borrow." The compiler checks the structure. Only you and the librarian can check the meaning.
+
+**Correction:** write each fact so that `true` permits the action. Then read the rule aloud as one sentence: "When all of these are true, the member can borrow."
+
+## The names for these ideas
+
+- Information that you give to a rule is a [fact](/docs/concepts/ubiquitous-language#fact).
+- A named check that uses facts and gives an answer with a reason is a [rule](/docs/concepts/ubiquitous-language#rule).
+- When an action needs a rule before it can continue, the rule is a [requirement](/docs/concepts/ubiquitous-language#requirement) of that action.
+
+Next: [step 6, Ownership](/docs/guides/learn-to-model/6-ownership).

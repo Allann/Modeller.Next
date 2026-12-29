@@ -1,0 +1,50 @@
+---
+title: "Learn to model"
+description: Learn how to decide what goes into a model. Seven short steps, one story, and no special knowledge.
+---
+
+You can learn the syntax of a `.modeller` file in a few minutes. It is more difficult to decide what to put in it. This guide teaches you that part.
+
+You do not need to know a design method. If you can write code, and you can ask questions about how a business works, you are ready.
+
+## The story
+
+A library lends books. This is what the librarian tells you:
+
+> A member asks for a loan. We approve the loan if the member has no overdue books. If the member has overdue books, we refuse the loan. The member can have more than one book in the same loan. When the books come back, the loan is finished.
+
+Each step asks one question about this story. The answer adds one part to the model.
+
+| Step | Question |
+| --- | --- |
+| [1. Things](/docs/guides/learn-to-model/1-things) | What do you track one by one, and what do you need to know about it? |
+| [2. Steps](/docs/guides/learn-to-model/2-steps) | What steps does it move through? |
+| [3. Actions](/docs/guides/learn-to-model/3-actions) | What do people do to it? |
+| [4. Endings](/docs/guides/learn-to-model/4-endings) | How can that action end? |
+| [5. Conditions](/docs/guides/learn-to-model/5-conditions) | What must be true first? |
+| [6. Ownership](/docs/guides/learn-to-model/6-ownership) | Does it have a meaning without its parent? |
+| [7. Your own model](/docs/guides/learn-to-model/7-your-own-model) | Can you do it with a different story? |
+
+## How to follow the steps
+
+You need only a browser. Each step has a link that opens its model in the [playground](https://modeller.website/playground). In the playground:
+
+- the **Problems** panel shows mistakes;
+- the **Diagram** tab draws the model;
+- the **Generated files** tab shows C# code that comes from the model. Select a file in the list to read it.
+
+Type the new part yourself in the model of the step before, then compare your result with the full model on the page. You will remember more than if you copy it.
+
+The playground keeps your work only until you close the browser tab. Use **Download workspace** if you want to keep it.
+
+## When you see an error
+
+An error tells you what is wrong and what you can write there. For example, if you write `type txt` in a field:
+
+```text title="Error"
+'txt' is not a field type. Did you mean 'text'? Use text, boolean, date, …
+```
+
+The list continues with the other field types. Correct the first error first. New errors can show after you correct it.
+
+Start with [step 1: Things](/docs/guides/learn-to-model/1-things).
