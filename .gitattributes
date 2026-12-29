@@ -3,3 +3,6 @@
 *.sbn          text eol=lf
 samples/**     text=auto eol=lf
 conformance/** text=auto eol=lf
+
+# Tests search these files for text that ends with LF.
+tests/**/Fixtures/** text=auto eol=lf
