@@ -6,3 +6,6 @@ conformance/** text=auto eol=lf
 
 # Tests search these files for text that ends with LF.
 tests/**/Fixtures/** text=auto eol=lf
+
+# Bash cannot run a script that has CRLF line endings.
+*.sh           text eol=lf

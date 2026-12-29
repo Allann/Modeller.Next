@@ -30,7 +30,7 @@ modeller --help
 
 If it is already installed, run `dotnet tool update --global Modeller.Cli`.
 See [Install Modeller](/docs/getting-started/install-modeller) for local-tool and
-prerelease package-source options.
+prerelease options.
 
 ## 3. Initialize and write the definition
 
