@@ -21,7 +21,11 @@ public sealed record RmlWorkspaceAnalysis(
     ImmutableArray<RmlLocatedDiagnostic> LocatedDiagnostics,
     ImmutableArray<RmlSymbol> Symbols,
     ImmutableArray<RmlSemanticToken> Tokens,
-    bool IsCancelled);
+    bool IsCancelled)
+{
+    /// <summary>Questions about a valid model, with a lower severity than <see cref="Diagnostics"/>.</summary>
+    public ImmutableArray<RmlLocatedDiagnostic> Hints { get; init; } = [];
+}
 
 public static class RmlLanguageService
 {
@@ -48,7 +52,10 @@ public static class RmlLanguageService
             return new RmlSymbol(concept.Id.ToString(), concept.Name.Value, concept.GetType().Name.Replace("Definition", string.Empty, StringComparison.Ordinal),
                 new(document.Uri, Range(provenance.Span)), references);
         }).ToImmutableArray();
-        return new(diagnostics, locatedDiagnostics, symbols, Tokens(documents), false);
+        var hints = ModellingHints.Find([parsed.Package], parsed.Provenance, sourceDocuments)
+            .Select(hint => new RmlLocatedDiagnostic(byName[hint.Location.Document].Uri,
+                new(hint.Code, hint.Message, EditorDiagnosticSeverity.Information, Range(hint.Location))));
+        return new(diagnostics, locatedDiagnostics, symbols, Tokens(documents), false) { Hints = [.. hints] };
     }
 
     public static ImmutableArray<RmlCompletion> Complete(RmlWorkspaceAnalysis analysis, string linePrefix)

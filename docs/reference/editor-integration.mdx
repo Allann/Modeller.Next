@@ -22,6 +22,9 @@ translate a diagram [edit operation](/docs/concepts/ubiquitous-language#edit-ope
 and preview or apply the shared generation workflow.
 Protocol-specific language-server messages remain outside this interface.
 
+The language server also publishes [modelling hints](/docs/reference/modelling-hints) with
+the severity `Information`. An editor must not read them as errors.
+
 ## Document safety and consistency
 
 Every workflow compares the expected document version before reading its text.

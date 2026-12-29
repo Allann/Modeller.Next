@@ -132,6 +132,36 @@ public sealed class CliApplicationTests
     }
 
     [Fact]
+    public async Task Validate_workspace_prints_a_hint_but_the_model_stays_valid()
+    {
+        var host = new RecordingCliHost(TwoFileWorkspace("fact Payment is confirmed\n  type truth\nend\n"));
+
+        var exit = await CliApplication.RunAsync(["validate"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.Success, exit);
+        Assert.Equal("", host.StandardError);
+        Assert.Contains("Valid: no diagnostics in 2 source files.", host.StandardOutput, StringComparison.Ordinal);
+        Assert.Contains("model/orderline.modeller:1:1: hint.fact.unused: ", host.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Validate_workspace_puts_hints_in_their_own_list_in_the_json_output()
+    {
+        var host = new RecordingCliHost(TwoFileWorkspace("fact Payment is confirmed\n  type truth\nend\n"));
+
+        var exit = await CliApplication.RunAsync(["validate", "--format", "json"], host, TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliExitCode.Success, exit);
+        using var json = JsonDocument.Parse(host.StandardOutput);
+        Assert.True(json.RootElement.GetProperty("valid").GetBoolean());
+        Assert.Empty(json.RootElement.GetProperty("diagnostics").EnumerateArray());
+        var hint = Assert.Single(json.RootElement.GetProperty("hints").EnumerateArray());
+        Assert.Equal("hint.fact.unused", hint.GetProperty("code").GetString());
+        Assert.Equal("model/orderline.modeller", hint.GetProperty("document").GetString());
+        Assert.Equal(1, hint.GetProperty("line").GetInt32());
+    }
+
+    [Fact]
     public async Task Validate_workspace_locates_a_model_error_in_its_file()
     {
         var host = new RecordingCliHost(TwoFileWorkspace("entity Orderline\n  owner \"Missing\"\nend\n"));

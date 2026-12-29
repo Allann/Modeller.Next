@@ -98,6 +98,23 @@ public sealed class WorkspaceAnalyzeEndpointTests : IClassFixture<WebApplication
     }
 
     [Fact]
+    public async Task Analyze_returns_a_hint_separately_from_the_diagnostics()
+    {
+        using var client = _factory.CreateClient();
+        var request = new WorkspaceAnalyzeRequest(
+            [new("model/library.modeller", "rml 1.0\ncontext Library\n  version 1.0.0\nend\nfact Member is active\n  type truth\nend\n")],
+            new EphemeralIdentityDto(), new ConfigurationDto("1.0", "generated/"), null);
+
+        using var response = await client.PostAsJsonAsync("/v1/workspace/analyze", request, ApiJson.Options, TestContext.Current.CancellationToken);
+
+        var body = await response.Content.ReadFromJsonAsync<WorkspaceAnalyzeResponse>(ApiJson.Options, TestContext.Current.CancellationToken);
+        Assert.Empty(body!.Diagnostics);
+        var hint = Assert.Single(body.Hints);
+        Assert.Equal("hint.fact.unused", hint.Code);
+        Assert.Equal(("model/library.modeller", 5), (hint.Location!.Document, hint.Location.Line));
+    }
+
+    [Fact]
     public async Task Analyze_returns_both_supported_projection_kinds_for_the_reference_workspace_in_one_request()
     {
         using var client = _factory.CreateClient();

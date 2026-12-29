@@ -205,8 +205,23 @@ internal sealed class RmlLspServer(Stream input, Stream output, string? workspac
     private async Task PublishAsync(string uri, CancellationToken cancellationToken)
     {
         var analysis = Analysis(cancellationToken);
-        await NotifyAsync("textDocument/publishDiagnostics", new { uri, version = documents[uri].Version, diagnostics = analysis.LocatedDiagnostics.Where(item => item.Uri.AbsoluteUri == uri).Select(item => new { range = Range(item.Diagnostic.Range), severity = 1, code = item.Diagnostic.Code, source = "modeller", message = item.Diagnostic.Message }) }, cancellationToken);
+        await NotifyAsync("textDocument/publishDiagnostics", new { uri, version = documents[uri].Version, diagnostics = analysis.LocatedDiagnostics.Concat(analysis.Hints).Where(item => item.Uri.AbsoluteUri == uri).Select(item => Diagnostic(item.Diagnostic)) }, cancellationToken);
     }
+    private static object Diagnostic(EditorDiagnostic diagnostic) => new
+    {
+        range = Range(diagnostic.Range),
+        severity = LspSeverity(diagnostic.Severity),
+        code = diagnostic.Code,
+        codeDescription = diagnostic.Severity == EditorDiagnosticSeverity.Information ? new { href = ModellingHints.HelpLink } : null,
+        source = "modeller",
+        message = diagnostic.Message
+    };
+    private static int LspSeverity(EditorDiagnosticSeverity severity) => severity switch
+    {
+        EditorDiagnosticSeverity.Error => 1,
+        EditorDiagnosticSeverity.Warning => 2,
+        _ => 3,
+    };
     private async Task<JsonElement?> ReadAsync(CancellationToken cancellationToken)
     {
         var header = new List<byte>(); var one = new byte[1];

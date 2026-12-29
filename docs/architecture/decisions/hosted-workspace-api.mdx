@@ -35,7 +35,9 @@ diagnostics, a semantic outline, semantic-kind counts, discoverable projection r
 result per requested view. A response to an ephemeral request returns the identities minted for
 that analysis. A stateless client must send that registry as a durable identity strategy on a
 follow-up request if it uses a discovered root ID. This keeps root IDs stable without server-side
-session state. A projection requested in the original call still runs against the same in-memory
+session state. A valid workspace can also have `hints`: questions about the model, in a list that is
+separate from `diagnostics`, because a client reads a non-empty `diagnostics` list as a failure. See
+[Modelling hints](/docs/reference/modelling-hints). A projection requested in the original call still runs against the same in-memory
 `AnalyzedWorkspace`. `GET
 /v1/workspace/supported-views` exposes `ModellerWorkspace.SupportedViewKinds` so a client doesn't
 have to hardcode the issue #64 allowlist.

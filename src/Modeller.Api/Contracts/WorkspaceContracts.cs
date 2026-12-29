@@ -55,7 +55,12 @@ public sealed record WorkspaceAnalyzeResponse(
     IReadOnlyList<SemanticOutlineItemDto> Outline,
     IReadOnlyList<SemanticCountDto> Summary,
     IReadOnlyList<ProjectionResponseDto> Projections,
-    IdentityDto? Identity);
+    IdentityDto? Identity)
+{
+    /// <summary>Questions about a valid model. They are separate from <see cref="Diagnostics"/>, because a client
+    /// reads a diagnostic as a failure.</summary>
+    public IReadOnlyList<ApiDiagnostic> Hints { get; init; } = [];
+}
 
 public sealed record SupportedViewsResponse(string ApiVersion, IReadOnlyList<ViewKind> Views);
 

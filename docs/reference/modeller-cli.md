@@ -63,6 +63,10 @@ each diagnostic as `document:line:column: code: message`. JSON output has
 `outputVersion`, `valid`, and ordered diagnostics with code, message, document,
 line, column, and length. The location is empty for a configuration problem.
 
+For a valid workspace, the command can also print [hints](/docs/reference/modelling-hints)
+to the standard output. JSON output has them in a separate `hints` array. A hint
+does not change `valid` or the exit code. The source form does not look for hints.
+
 ```powershell
 modeller validate
 modeller validate --workspace samples/child-care --format json

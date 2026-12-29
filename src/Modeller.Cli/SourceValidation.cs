@@ -90,8 +90,12 @@ internal static class SourceValidation
     private static async ValueTask<CliExitCode> ValidateModelAsync(
         string root, WorkspaceInput input, WorkspaceLoader.WorkspaceConfiguration configuration, bool machine, ICliHost host, CancellationToken cancellationToken)
     {
+        ImmutableArray<ModellingHint> hints = [];
         switch (ModellerWorkspace.Analyze(input, cancellationToken))
         {
+            case WorkspaceOutcome<AnalyzedWorkspace>.Success analyzed:
+                hints = analyzed.Value.Hints;
+                break;
             case WorkspaceOutcome<AnalyzedWorkspace>.Cancelled:
                 return CliExitCode.Cancelled;
             case WorkspaceOutcome<AnalyzedWorkspace>.Failed failed:
@@ -111,7 +115,7 @@ internal static class SourceValidation
         }
 
         var files = input.Documents.Length == 1 ? "file" : "files";
-        await ReportAsync([], $"Valid: no diagnostics in {input.Documents.Length} source {files}.", machine, host);
+        await ReportAsync([], $"Valid: no diagnostics in {input.Documents.Length} source {files}.", machine, host, hints);
         return CliExitCode.Success;
     }
 
@@ -138,8 +142,9 @@ internal static class SourceValidation
     private static WorkspaceOutcome<(WorkspaceInput, WorkspaceLoader.WorkspaceConfiguration)> Failed(string code, string message) =>
         WorkspaceOutcome.Failed<(WorkspaceInput, WorkspaceLoader.WorkspaceConfiguration)>(code, message);
 
-    private static async ValueTask ReportAsync(ImmutableArray<WorkspaceDiagnostic> diagnostics, string successMessage, bool machine, ICliHost host)
+    private static async ValueTask ReportAsync(ImmutableArray<WorkspaceDiagnostic> diagnostics, string successMessage, bool machine, ICliHost host, ImmutableArray<ModellingHint> hints = default)
     {
+        var questions = hints.IsDefault ? [] : hints;
         if (machine)
         {
             var payload = new
@@ -154,6 +159,15 @@ internal static class SourceValidation
                     line = item.Location?.Line,
                     column = item.Location?.Column,
                     length = item.Location?.Length
+                }),
+                hints = questions.Select(item => new
+                {
+                    code = item.Code,
+                    message = item.Message,
+                    document = item.Location.Document,
+                    line = item.Location.Line,
+                    column = item.Location.Column,
+                    length = item.Location.Length
                 })
             };
             await host.Output.WriteLineAsync(JsonSerializer.Serialize(payload, MachineJson));
@@ -166,5 +180,8 @@ internal static class SourceValidation
             var location = diagnostic.Location is { } span ? $"{span.Document}:{span.Line}:{span.Column}: " : string.Empty;
             await host.Error.WriteLineAsync($"{location}{diagnostic.Code}: {diagnostic.Message}");
         }
+        // Hints go to the standard output, because a script can read the error output as a failure.
+        foreach (var hint in questions)
+            await host.Output.WriteLineAsync($"{hint.Location.Document}:{hint.Location.Line}:{hint.Location.Column}: {hint.Code}: {hint.Message}");
     }
 }

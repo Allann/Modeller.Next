@@ -23,6 +23,10 @@ An error shows the file, line, column, and a stable code:
 model/orderline.modeller:2:3: rml.reference.unresolved: RML reference 'Missing' could not be resolved.
 ```
 
+A valid workspace can also show a hint, for example a stage that no behaviour
+reaches. A hint is a question, not an error, and the exit code stays `0`. See
+[Modelling hints](/docs/reference/modelling-hints).
+
 To validate a workspace in a different folder, use `--workspace <path>`.
 
 For CI and other automation, use versioned JSON output:
