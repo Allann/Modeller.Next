@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Modeller.Cli.Tests;
 
-public sealed class CliApplicationTests
+public sealed partial class CliApplicationTests
 {
     [Fact]
     public async Task Validate_emits_stable_machine_readable_success_for_child_care_source()

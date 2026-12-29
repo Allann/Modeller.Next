@@ -14,6 +14,10 @@ public sealed record WorkspaceDocument(LogicalPath Path, string Content);
 public sealed record WorkspaceIdentityRegistry(string Version, ImmutableDictionary<LogicalPath, ImmutableArray<string>> Documents)
 {
     public static WorkspaceIdentityRegistry Empty { get; } = new("1.0", ImmutableDictionary<LogicalPath, ImmutableArray<string>>.Empty);
+
+    /// <summary>The name of the definition for each identity in <see cref="Documents"/>, in the same order. Version 1.0 has
+    /// no names, so this is empty and a changed order cannot be found.</summary>
+    public ImmutableDictionary<LogicalPath, ImmutableArray<string>> Definitions { get; init; } = ImmutableDictionary<LogicalPath, ImmutableArray<string>>.Empty;
 }
 
 /// <summary>

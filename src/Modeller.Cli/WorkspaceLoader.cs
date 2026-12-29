@@ -98,17 +98,12 @@ internal static class WorkspaceLoader
             return WorkspaceOutcome.Failed<WorkspaceIdentityRegistry>("workspace.identity-registry.path-invalid", "The identity-registry path is unsafe.");
         var identityPath = Join(root, configuration.IdentityRegistry);
         if (!host.Exists(identityPath))
-            return WorkspaceOutcome.Failed<WorkspaceIdentityRegistry>("workspace.identity-registry.missing", "The tooling-owned identity registry could not be read.");
+            return WorkspaceOutcome.Failed<WorkspaceIdentityRegistry>("workspace.identity-registry.missing", "The tooling-owned identity registry could not be read. Run 'modeller identities' to create it.");
         try
         {
-            var registry = JsonSerializer.Deserialize<IdentityRegistry>(await host.ReadTextAsync(identityPath, cancellationToken), Json);
-            if (registry is not { Version: "1.0", Documents: not null }) return IdentityRegistryInvalid();
-            var identities = ImmutableDictionary.CreateBuilder<LogicalPath, ImmutableArray<string>>();
-            foreach (var (declared, documentIdentities) in registry.Documents)
-            {
-                if (LogicalPath.TryCreate(declared, out var documentPath)) identities[documentPath] = [.. documentIdentities];
-            }
-            return WorkspaceOutcome.Success(new WorkspaceIdentityRegistry("1.0", identities.ToImmutable()));
+            return IdentityRegistryFile.Read(await host.ReadTextAsync(identityPath, cancellationToken)) is { } registry
+                ? WorkspaceOutcome.Success(registry)
+                : IdentityRegistryInvalid();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return WorkspaceOutcome.Cancelled<WorkspaceIdentityRegistry>(); }
         catch (Exception exception) when (exception is IOException or JsonException or NotSupportedException) { return IdentityRegistryInvalid(); }
@@ -157,6 +152,10 @@ internal static class WorkspaceLoader
     public static string Join(string left, string right) => string.IsNullOrEmpty(left) ? right.Replace('\\', '/') : $"{left.TrimEnd('/', '\\')}/{right.Replace('\\', '/')}";
     public static string? Normalize(string path) => LogicalPath.TryCreate(path, out var logical) ? logical.Value.TrimEnd('/') : null;
 
+    /// <summary>The workspace folder, or null when it is not relative and confined. The current folder is the empty root,
+    /// so that paths have no "./" prefix.</summary>
+    public static string? Root(string workspace) => workspace == "." ? string.Empty : Normalize(workspace);
+
     /// <summary>Confined to the workspace per <see cref="LogicalPath"/> — kept as a boolean predicate since most
     /// call sites only need a validity check, not the normalized value itself.</summary>
     public static bool Unsafe(string path) => !LogicalPath.TryCreate(path, out _);
@@ -173,8 +172,6 @@ internal static class WorkspaceLoader
     internal sealed record WorkspaceConfiguration(string Version, string GenerationContractVersion, string LogicalOutputRoot, string Profile,
         IReadOnlyList<string> Sources, string TemplatePack, PackParameters Parameters,
         string IdentityRegistry = ".modeller/identities.json", string OwnershipManifest = ".modeller/generated-manifest.json");
-
-    internal sealed record IdentityRegistry(string Version, IReadOnlyDictionary<string, IReadOnlyList<string>> Documents);
 
     /// <summary>
     /// <c>projectName</c> plus an open-ended set of language-keyed parameter blocks (e.g. <c>csharp</c>,

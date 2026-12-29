@@ -46,7 +46,12 @@ You do not write identity values, and a workspace without an identity registry i
 valid. If the workspace has a registry, `validate` checks it after the model. A
 registry that does not match the sources gives
 `workspace.identity-registry.out-of-sync` and exit code `78`. This is a
-configuration problem, not an error in your model.
+configuration problem, not an error in your model. Run
+[`modeller identities`](/docs/reference/modeller-cli#identities) to update the
+registry, and commit the file with your change.
+
+In CI, use `modeller identities --check`. It writes nothing, and it fails when the
+registry is missing or does not match the sources.
 
 ## Check generation
 
