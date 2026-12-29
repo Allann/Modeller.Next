@@ -1,0 +1,128 @@
+---
+title: "Step 4: Endings"
+description: Describe each way that an action can end, not only the good one.
+---
+
+## The question
+
+**How can that action end?**
+
+Step 3 gave `Approve loan` only one ending. But the librarian said: "If the member has overdue books, we refuse the loan." That is a second ending. It is not an error in the program. It is a normal day at the library.
+
+Add one `outcome` for each ending:
+
+```text
+outcome Loan approved
+end
+outcome Loan refused
+end
+```
+
+Next, ask what each ending changes. An approved loan becomes `Active`, and the `transition` already says that. A refused loan does not move. It stays `Requested`, and the member can ask again after they return the overdue books. An ending that moves nothing needs no `transition`.
+
+## The model so far
+
+Only one block is new: `outcome Loan refused`.
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  lifecycle Loan steps
+    stage Requested
+    stage Active
+    stage Returned
+  end
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+end
+
+behaviour Approve loan
+  for "Loan"
+  outcome Loan approved
+  end
+  outcome Loan refused
+  end
+  transition Loan becomes active
+    lifecycle "Loan steps"
+    from "Requested"
+    to "Active"
+    outcome "Loan approved"
+  end
+end
+
+behaviour Return loan
+  for "Loan"
+  outcome Loan returned
+  end
+  transition Loan is closed
+    lifecycle "Loan steps"
+    from "Active"
+    to "Returned"
+    outcome "Loan returned"
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCo2UPW8bMQyG_wqhOUnrjN6CdEwTwEOXOIN84tkCdOJVog4xDP_36sv3YadARpEPJb6vRJ3EINarO6GoCR1a9mL9fhK95INYi44Umh9G75x0x4e8MujEnWjIcoQj4joDq4efW7u1OfjJ8FL4rQUY0HlNNhGJQasSGCs1H-E3djt0CWs1GgWvssO0AuBjj5D2SstcdGFKjT_oPkMzHG3s30lOx23FNSfGncYeJvyLTbscgicVDJdDBmkCwmrWUWWeD9qoOfN4e1bW-0LSppTRLTbHxmCOgGfsfan3LPcIG_wbMEbVPPjUsB5wiXFwtlALj8Z6IDszSEnGG_ZXmBJXHAD1yR5prvXs8CAHTSH60_eOBgRTpbXkovlZaHacAjfUVaGywPOGF3mHbfCLNDtpvc53lIkdJtqDnJkxuVkOrn6Kkm0ddTExWVrjTDFaPa2hSy91m7Fb8X_55Qq-p97dXte1PO2hMeQvF_8tZUsNWdb4ML4W5hbpSZg4f-TBbvU-lMEQ65PYo61j8hzH20Xn_5SZjrMfpzr-BYb2upHmLXAfeEOUfoVahSrmo42tNhijBqWz90z3-ScR5_M_rtUm6n0EAAA)
+
+## What you get
+
+Select the **BehaviourMap** diagram and the root **Loan**. It shows each action and all its endings:
+
+```mermaid
+flowchart LR
+    Loan --> A[Approve loan]
+    A --> LA[Loan approved]
+    A --> LR[Loan refused]
+    Loan --> R[Return loan]
+    R --> RR[Loan returned]
+```
+
+Use this diagram as a list of questions. `Return loan` has only one ending. Is that correct? What if a book is damaged? The librarian knows the answer.
+
+## A common mistake: endings that say only success or failure
+
+```text title="Common mistake"
+outcome Success
+end
+outcome Error
+end
+```
+
+These words are correct for every action, so they tell you nothing about this one. `Error` also mixes two different things: "the library refused the loan" and "the server is down". The first is part of the business, and belongs in the model. The second does not.
+
+**Correction:** name the ending as the librarian describes it: `Loan refused`.
+
+## The name for this idea
+
+The result of a completed action is an [outcome](/docs/concepts/ubiquitous-language#outcome). A refusal is an outcome too.
+
+Next: [step 5, Conditions](/docs/guides/learn-to-model/5-conditions).

@@ -5,6 +5,9 @@ description: Create an RML context and grow it into a multi-file model.
 
 # Create a definition
 
+If you do not know yet what to put in a model, start with
+[Learn to model](/docs/guides/learn-to-model). This page explains the files.
+
 Modeller definitions use Readable Modelling Language (RML) and the
 `.modeller` extension. Begin with one complete, independently valid file:
 

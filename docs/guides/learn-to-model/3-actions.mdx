@@ -1,0 +1,133 @@
+---
+title: "Step 3: Actions"
+description: Describe what people do, and which step each action changes.
+---
+
+## The question
+
+**What do people do to it?**
+
+Look for the verbs in the story. The librarian *approves* a loan. The member *returns* it. Write each action as a `behaviour`, and use `for` to give the thing that it acts on:
+
+```text
+behaviour Return loan
+  for "Loan"
+```
+
+An action can move the loan to its next step. Write that move as a `transition`. It gives the step before the action, the step after it, and the result that causes the move:
+
+```text
+outcome Loan returned
+end
+transition Loan is closed
+  lifecycle "Loan steps"
+  from "Active"
+  to "Returned"
+  outcome "Loan returned"
+end
+```
+
+A transition always needs a result, so the block contains one `outcome`. Step 4 tells you more about results.
+
+The `from` line is important. It says that you can return only a loan that is `Active`. You cannot return a loan that nobody approved.
+
+## The model so far
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  lifecycle Loan steps
+    stage Requested
+    stage Active
+    stage Returned
+  end
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+end
+
+behaviour Approve loan
+  for "Loan"
+  outcome Loan approved
+  end
+  transition Loan becomes active
+    lifecycle "Loan steps"
+    from "Requested"
+    to "Active"
+    outcome "Loan approved"
+  end
+end
+
+behaviour Return loan
+  for "Loan"
+  outcome Loan returned
+  end
+  transition Loan is closed
+    lifecycle "Loan steps"
+    from "Active"
+    to "Returned"
+    outcome "Loan returned"
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCo2Uu27rMAyGX4XQ3Fs6ZivasT0H6NCl6aBYdCJAFl2JMhoEeffqFttJWqCjyI8U_1-m92IQy8WVUNSEDi17sXzfi17yVixFRwrNrdFrJ93uJp8MOnElGrIc4Yi4zsDi5m5lVzYHvxieC7-yAAM6r8kmIjFoVQJjpeYdvGC3RpewVqNR8E92mE4AvOsRUq90zEVHptT4re4zNMPRxvmd5HTdSpxzYuw0zjDhPzTtcggeVDBcLhmkCQiL2USVedxqo-bM_eVdWe8zSZtSRrfY7BqDOQKesfel3rPcILziZ8AYVfPgQ8N6wFOMg7OFOvForAeyM4OUZLxgn8KUOOMAqE_2SHOuZ41bOWgK0Z--dzQgmCqtJRfNz0Kz4xS4oa4KlQWeD8xOWq_zI2RkjQn3IGdqJ7tK52qYKNnWURcTk2c1zhSj1bQaOg5T24zjiN_1FY__Js9dvse5PO2hMeSPL_snZacasqzx5X8W5k7SkzBx-Mib2-pNKF--WO7FBm3dg8e4vy46_1aWNi53XNu47IY2upHmf-A-8CtRWvtahSrmo42tNhijBqWz10zX-VchDodvkBF8SF4EAAA)
+
+## What you get
+
+Select the **Lifecycle** diagram and the root **Loan** again. Now it has arrows:
+
+```mermaid
+flowchart LR
+    Requested -- Loan becomes active --> Active
+    Active -- Loan is closed --> Returned
+```
+
+Show this diagram to the librarian. A person who does not write code can see if a step or an arrow is missing.
+
+## A common mistake: an action with a technical name
+
+```text title="Common mistake"
+behaviour Update loan
+  for "Loan"
+end
+```
+
+"Update" says what happens to the data. It does not say what the person does, or why. The library approves loans, returns loans, and possibly extends loans. Each action has its own conditions and its own results, and one `Update loan` hides them all.
+
+**Correction:** use the verb that the librarian says. If a name contains `Create`, `Update`, `Delete`, `Set` or `Process`, ask: "What do you call that when you do it at the desk?"
+
+## The names for these ideas
+
+- A complete action with a meaning for the business is a [behaviour](/docs/concepts/ubiquitous-language#behaviour).
+- When a person asks the system to do it, that request is a [command](/docs/concepts/ubiquitous-language#command). The request can fail, so it is not the same as the behaviour.
+- A permitted move from one stage to a different one is a [transition](/docs/concepts/ubiquitous-language#transition).
+
+Next: [step 4, Endings](/docs/guides/learn-to-model/4-endings).

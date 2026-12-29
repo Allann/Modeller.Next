@@ -1,0 +1,117 @@
+---
+title: "Step 2: Steps"
+description: Describe the steps that a thing moves through from start to finish.
+---
+
+## The question
+
+**What steps does it move through?**
+
+A loan changes with time. A member asks for it, the library approves it, and later the books come back. Ask the librarian: "What do you call a loan at each point?" The answer is a short list:
+
+1. `Requested`: the member asked for the loan.
+2. `Active`: the member has the books.
+3. `Returned`: the books came back.
+
+A loan is always in exactly one of these steps. Add them to `Loan` in a `lifecycle` block, with one `stage` for each step:
+
+```text
+lifecycle Loan steps
+  stage Requested
+  stage Active
+  stage Returned
+end
+```
+
+`Member` has no steps in this story, so it gets no `lifecycle`. Add one only when the business does something different at each step.
+
+## The model so far
+
+```text title="model/library.modeller"
+rml 1.0
+
+context Library
+  version 1.0.0
+end
+
+entity Member
+  field Name
+    type text
+  end
+  field Membership type
+    type enumeration "Membership type"
+  end
+end
+
+enumeration Membership type
+  member Adult
+    value 1
+  end
+  member Child
+    value 2
+  end
+end
+
+entity Loan
+  lifecycle Loan steps
+    stage Requested
+    stage Active
+    stage Returned
+  end
+  field Requested on
+    type date
+  end
+  field Due date
+    type date
+    optional
+  end
+end
+```
+
+[Open this model in the playground](https://modeller.website/playground#s=H4sIAAAAAAACCm2STW_CMAyG_4rlM7CxY2-IHdkmcdhl3SE0bonkJl3qoFWI_74kZVDGjn79-CPOe8QDFssZaleFlqz0WHwcsVOyxwJbp4kf2Oy88sMiR0weZ1g5KxGOiG8ZlovH0pY2i98Cm5EvLcCBfG-cTURiyOoExkojA7xQuyOfsNoQa3hVLaUIQIaOIPVKYS76Zcaafm-6DE1wsnF_rySNK_Evh5dOlx2u-D9N2yzBSgeWcchBcSBYTjY6M-u9YT1lnu5n5fdunLIpxaamaqiYsgK9UNeP9b2ohmBLX4GiqqfiqhJzoFtMgrcjdXOjSz04OzmQVkJ37HO4Jv5wAK5L51F8-x48fWYD1KYJ4wGxOGJD9nzOdbSBV5W8j38fPRJ_P3qGXWMqxW9BuiBb55J7zlWkY77zrjZMUWVS3s7FzbPj8HT6AdGmQJ-lAgAA)
+
+## What you get
+
+Select the **Lifecycle** diagram and the root **Loan**:
+
+```mermaid
+flowchart LR
+    Requested
+    Active
+    Returned
+```
+
+There are no arrows. The model knows the steps, but not how a loan gets from one to the next. That is step 3.
+
+The generated code has a closed list of steps:
+
+```csharp
+public enum LoanStage
+{
+    Requested,
+    Active,
+    Returned
+}
+```
+
+## A common mistake: a boolean for each step
+
+```text title="Common mistake"
+field Is approved
+  type boolean
+end
+field Is returned
+  type boolean
+end
+```
+
+Two booleans have four combinations. What is a loan that is returned, but not approved? The business has no such loan, but the model permits it. Each new boolean doubles the number of combinations.
+
+**Correction:** use one stage for each real step. When you want to write a field that starts with `Is` or `Has`, first ask if it is a step.
+
+## The names for these ideas
+
+- The set of steps is a [lifecycle](/docs/concepts/ubiquitous-language#lifecycle).
+- Each step is a stage. It is not the same as an enumeration: an enumeration is a choice that you make, and a stage is a point that the thing arrives at.
+
+Next: [step 3, Actions](/docs/guides/learn-to-model/3-actions).
