@@ -236,59 +236,92 @@ public static partial class RmlCompiler
     private static (ImmutableArray<Node> Roots, ParseDiagnostic? Diagnostic) ParseNodes(
         SourceDocument[] sources, ParseOptions options, CancellationToken cancellationToken)
     {
-        if (sources.Sum(source => source.Content.Length) > options.MaximumCharacters)
-            return ([], new("parse.limit.size", "RML source exceeds the configured character limit.", null));
-        if (sources.Any(source => !IsPackageRelative(source.Name)))
-            return ([], new("parse.path.invalid", "RML document names must remain within the package.", null));
+        if (CheckSources(sources, options) is { } sourceDiagnostic) return ([], sourceDiagnostic);
         var roots = ImmutableArray.CreateBuilder<Node>();
         var stack = new Stack<Node>();
         string? pendingId = null;
         var count = 0;
         var tokenCount = 0;
+        foreach (var (raw, line) in SourceLines(sources))
+        {
+            if (cancellationToken.IsCancellationRequested) return ([], null);
+            var text = raw.Trim();
+            tokenCount += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+            var isComment = text.StartsWith('#');
+            if (!isComment) count++;
+            if (CheckLimits(tokenCount, count, options, line) is { } limitDiagnostic) return ([], limitDiagnostic);
+            if (isComment) { pendingId = DeclaredIdentity(text) ?? pendingId; continue; }
+            if (text == "end")
+            {
+                if (!stack.TryPop(out _)) return ([], new("rml.block.unexpected-end", "An 'end' has no open RML block.", line));
+                continue;
+            }
+            stack.TryPeek(out var parent);
+            var parentKeyword = parent?.Keyword;
+            var (node, statementDiagnostic) = ReadStatement(raw, line, parentKeyword, pendingId, options);
+            if (node is null) return ([], statementDiagnostic);
+            pendingId = null;
+            if (parent is not null) parent.Children.Add(node); else roots.Add(node);
+            if (RmlGrammar.OpensBlock(node.Keyword, parentKeyword)) stack.Push(node);
+        }
+        if (stack.Count > 0)
+        {
+            var unclosed = stack.Peek();
+            return ([], new("rml.block.unclosed", $"The '{unclosed.Keyword}' block requires 'end'.", Span(unclosed)));
+        }
+        return (roots.ToImmutable(), null);
+    }
+
+    /// <summary>Every line that is not blank, with its location, in document order.</summary>
+    private static IEnumerable<(string Raw, SourceSpan Line)> SourceLines(SourceDocument[] sources)
+    {
         foreach (var source in sources)
         {
             var lines = source.Content.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
             for (var index = 0; index < lines.Length; index++)
             {
-                if (cancellationToken.IsCancellationRequested) return ([], null);
-                var raw = lines[index];
-                var text = raw.Trim();
-                if (text.Length == 0) continue;
-                tokenCount += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
-                if (tokenCount > options.MaximumTokens)
-                    return ([], new("parse.limit.tokens", "RML source exceeds the configured token limit.", new(source.Name, index + 1, 1, raw.Length)));
-                var identity = Identity().Match(text);
-                if (identity.Success) { pendingId = identity.Groups["id"].Value; continue; }
-                if (text.StartsWith('#')) continue;
-                if (++count > options.MaximumStatements)
-                    return ([], new("parse.limit.statements", "RML source exceeds the configured statement limit.", new(source.Name, index + 1, 1, raw.Length)));
-                if (text == "end")
-                {
-                    if (stack.Count == 0) return ([], new("rml.block.unexpected-end", "An 'end' has no open RML block.", new(source.Name, index + 1, 1, raw.Length)));
-                    stack.Pop(); continue;
-                }
-                var split = text.IndexOf(' ');
-                var keyword = split < 0 ? text : text[..split];
-                var value = split < 0 ? string.Empty : Unquote(text[(split + 1)..].Trim());
-                var parentKeyword = stack.TryPeek(out var parent) ? parent.Keyword : null;
-                if (!RmlGrammar.IsAllowedStatement(keyword, parentKeyword))
-                    return ([], new("rml.statement.unexpected", $"'{keyword}' is not valid inside '{parentKeyword ?? "the document root"}'.", new(source.Name, index + 1, 1, raw.Length)));
-                var nodeId = pendingId;
-                if (nodeId is null && options.AllowTransientRmlIdentities && IdentityDeclarations.Contains(keyword) && !value.StartsWith('"'))
-                    nodeId = Guid.CreateVersion7().ToString();
-                var node = new Node(keyword, value, nodeId, source.Name, index + 1,
-                    raw.IndexOf(keyword, StringComparison.Ordinal) + 1, raw.Length, []);
-                pendingId = null;
-                if (parent is not null) parent.Children.Add(node); else roots.Add(node);
-                if (OpensBlock(keyword, parentKeyword)) stack.Push(node);
+                if (!string.IsNullOrWhiteSpace(lines[index]))
+                    yield return (lines[index], new(source.Name, index + 1, 1, lines[index].Length));
             }
         }
-        if (stack.Count > 0)
-        {
-            var node = stack.Peek();
-            return ([], new("rml.block.unclosed", $"The '{node.Keyword}' block requires 'end'.", Span(node)));
-        }
-        return (roots.ToImmutable(), null);
+    }
+
+    private static ParseDiagnostic? CheckLimits(int tokenCount, int statementCount, ParseOptions options, SourceSpan line)
+    {
+        if (tokenCount > options.MaximumTokens)
+            return new("parse.limit.tokens", "RML source exceeds the configured token limit.", line);
+        return statementCount > options.MaximumStatements
+            ? new("parse.limit.statements", "RML source exceeds the configured statement limit.", line)
+            : null;
+    }
+
+    /// <summary>The identity in an '# @id=' comment, or null for an ordinary comment.</summary>
+    private static string? DeclaredIdentity(string comment) =>
+        Identity().Match(comment) is { Success: true } match ? match.Groups["id"].Value : null;
+
+    private static ParseDiagnostic? CheckSources(SourceDocument[] sources, ParseOptions options)
+    {
+        if (sources.Sum(source => source.Content.Length) > options.MaximumCharacters)
+            return new("parse.limit.size", "RML source exceeds the configured character limit.", null);
+        return sources.All(source => IsPackageRelative(source.Name))
+            ? null
+            : new("parse.path.invalid", "RML document names must remain within the package.", null);
+    }
+
+    /// <summary>Reads one statement line into a node, or explains why the statement is not valid in its parent block.</summary>
+    private static (Node? Node, ParseDiagnostic? Diagnostic) ReadStatement(
+        string raw, SourceSpan line, string? parentKeyword, string? declaredId, ParseOptions options)
+    {
+        var text = raw.Trim();
+        var split = text.IndexOf(' ');
+        var keyword = split < 0 ? text : text[..split];
+        var value = split < 0 ? string.Empty : Unquote(text[(split + 1)..].Trim());
+        if (!RmlGrammar.IsAllowedStatement(keyword, parentKeyword))
+            return (null, new("rml.statement.unexpected", $"'{keyword}' is not valid inside '{parentKeyword ?? "the document root"}'.", line));
+        var id = declaredId;
+        if (id is null && options.AllowTransientRmlIdentities && IdentityDeclarations.Contains(keyword) && !value.StartsWith('"'))
+            id = Guid.CreateVersion7().ToString();
+        return (new(keyword, value, id, line.Document, line.Line, raw.IndexOf(keyword, StringComparison.Ordinal) + 1, raw.Length, []), null);
     }
 
     private static Model Build(ImmutableArray<Node> roots)
@@ -679,18 +712,6 @@ public static partial class RmlCompiler
         Path.IsPathRooted(value) || value.StartsWith('/') || value.StartsWith('\\') ||
         (value.Length >= 2 && value[1] == ':' && char.IsAsciiLetter(value[0]));
     private static SourceSpan Span(Node node) => new(node.Document, node.Line, node.Column, node.TextLength);
-    private static bool OpensBlock(string keyword, string? parent) =>
-        BlockOpeningKeywords.TryGetValue(parent ?? "", out var allowed) && allowed.Contains(keyword);
-
-    private static readonly Dictionary<string, string[]> BlockOpeningKeywords = new(StringComparer.Ordinal)
-    {
-        [""] = ["context", "entity", "enumeration", "fact", "rule", "behaviour"],
-        ["context"] = ["import"],
-        ["entity"] = ["lifecycle", "field", "relationship"],
-        ["enumeration"] = ["member"],
-        ["rule"] = ["when", "conclusion"],
-        ["behaviour"] = ["outcome", "transition", "event", "effect"],
-    };
     private static readonly HashSet<string> IdentityDeclarations = ["context", "entity", "lifecycle", "stage", "field", "relationship", "enumeration", "member", "fact", "rule", "conclusion", "behaviour", "outcome", "transition", "event", "effect"];
     [GeneratedRegex("^#\\s*@id=(?<id>[0-9a-fA-F-]{36})\\s*$", RegexOptions.CultureInvariant)] private static partial Regex Identity();
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)] private static partial Regex SlugCharacters();

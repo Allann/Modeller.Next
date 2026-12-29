@@ -134,4 +134,104 @@ public sealed class RmlGrammarTests
     {
         Assert.Null(RmlGrammar.ParentAt("entity Order\nend\n", 3));
     }
+
+    [Theory]
+    [InlineData("behaviour Place order\n  outcome Order placed\n  end\n  ", "effect,event,for,outcome,requires,transition")]
+    [InlineData("rule Ready\n  conclusion Ready\n  end\n  ", "conclusion,export,finding,input,when")]
+    [InlineData("rule Ready\n  when all\n    fact \"Paid\"\n    ", "fact")]
+    [InlineData("entity Order\n  field Total\n    ", "optional,stage,type")]
+    [InlineData("entity Order\n  relationship Lines\n    cardinality ", "many,one")]
+    [InlineData("fact Paid\n  type ", "date,number,text,truth")]
+    [InlineData("rule Ready\n  when ", "all")]
+    [InlineData("entity Order\n  field Total\n    type da", "date,datetime,datetimeoffset")]
+    [InlineData("entity Order\n  field Total\n    type enum", "enumeration")]
+    [InlineData("entity Order", "")]
+    [InlineData("entity Order\n  field Notes\n    optional ", "")]
+    public void Complete_at_the_end_of_the_source_suggests_only_what_is_valid_there(string source, string expectedLabels)
+    {
+        var items = CompleteAtEnd(source);
+
+        Assert.Equal(expectedLabels, string.Join(',', items.Select(item => item.Label)));
+    }
+
+    [Fact]
+    public void Complete_suggests_lifecycle_stages_after_the_lifecycle_line_of_a_transition()
+    {
+        const string source = "entity Order\n  lifecycle Order lifecycle\n    stage Draft\n    stage Placed\n  end\nend\n" +
+            "behaviour Place order\n  transition Place\n    lifecycle \"Order lifecycle\"\n    from \"";
+
+        var items = CompleteAtEnd(source);
+
+        Assert.Equal(["Draft", "Placed"], items.Select(item => item.Label));
+        Assert.All(items, item => Assert.Equal("LifecycleStage", item.Kind));
+    }
+
+    [Fact]
+    public void Complete_replaces_only_the_value_when_it_suggests_a_type()
+    {
+        var item = Assert.Single(CompleteAtEnd("entity Order\n  field Total\n    type dec"));
+
+        Assert.Equal("decimal(12,2)", item.InsertText);
+        Assert.Equal("    type ".Length + 1, item.ReplacementStartColumn);
+    }
+
+    [Fact]
+    public void Every_suggested_field_type_compiles()
+    {
+        var types = CompleteAtEnd("entity Order\n  field Total\n    type ").Select(item => item.InsertText)
+            .Select(type => type is "enumeration" or "entity" ? $"{type} \"Status\"" : type).ToArray();
+
+        Assert.Equal(15, types.Length);
+        Assert.All(types, type => Assert.True(Compiles($"entity Order\n  field Total\n    type {type}\n  end\nend\n" +
+            (type.StartsWith("entity", StringComparison.Ordinal) ? "entity Status\nend\n" : "enumeration Status\n  member Paid\n    value 1\n  end\nend\n")), type));
+    }
+
+    [Fact]
+    public void Every_suggested_fact_type_and_cardinality_compiles()
+    {
+        var facts = CompleteAtEnd("fact Paid\n  type ").Select(item => $"fact Paid\n  type {item.InsertText}\nend\n");
+        var relationships = CompleteAtEnd("entity Order\n  relationship Lines\n    cardinality ")
+            .Select(item => $"entity Order\n  relationship Lines\n    target \"Order\"\n    cardinality {item.InsertText}\n  end\nend\n");
+
+        Assert.All(facts.Concat(relationships), source => Assert.True(Compiles(source), source));
+    }
+
+    [Fact]
+    public void ParentAt_agrees_with_the_grammar_for_every_statement_in_the_repository_samples()
+    {
+        var samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../samples"));
+        var files = Directory.EnumerateDirectories(samples)
+            .SelectMany(sample => Directory.EnumerateFiles(Path.Combine(sample, "model"), "*.modeller", SearchOption.AllDirectories)).ToArray();
+
+        var disagreements = files.SelectMany(file =>
+        {
+            var source = File.ReadAllText(file);
+            return source.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n')
+                .Select((line, index) => (Text: line.Trim(), Line: index + 1))
+                .Where(item => item.Text.Length > 0 && item.Text != "end" && !item.Text.StartsWith('#'))
+                .Where(item => !RmlGrammar.IsAllowedStatement(item.Text.Split(' ')[0], RmlGrammar.ParentAt(source, item.Line)))
+                .Select(item => $"{Path.GetFileName(file)}:{item.Line} {item.Text}");
+        });
+
+        Assert.NotEmpty(files);
+        Assert.Empty(disagreements);
+    }
+
+    [Fact]
+    public void ParentAt_recovers_when_an_earlier_block_has_no_end()
+    {
+        const string source = "entity Order\n  field Total\n    type text\nbehaviour Place order\n  ";
+
+        Assert.Equal("behaviour", RmlGrammar.ParentAt(source, 5));
+    }
+
+    private static RmlCompletionCandidate[] CompleteAtEnd(string source)
+    {
+        var lines = source.Split('\n');
+        return [.. RmlGrammar.Complete([new("model.modeller", source)], "model.modeller", lines.Length, lines[^1].Length + 1, TestContext.Current.CancellationToken)];
+    }
+
+    private static bool Compiles(string definitions) => RmlCompiler.Compile(
+        [new("model.modeller", $"rml 1.0\ncontext Ordering\n  version 1.0.0\nend\n{definitions}")],
+        ParseOptions.EditorLanguage1, TestContext.Current.CancellationToken).IsSuccess;
 }
