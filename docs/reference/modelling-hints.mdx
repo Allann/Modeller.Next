@@ -1,0 +1,87 @@
+---
+title: Modelling hints
+description: Understand the questions that Modeller asks about a valid model, and turn off a hint that does not apply.
+---
+
+# Modelling hints
+
+A hint is a question about a model that is valid but possibly not complete. An
+error tells you that the model is wrong. A hint asks you to look at it again.
+
+A hint does not stop anything. The model stays valid, `modeller validate` still
+returns exit code `0`, and you can still generate code.
+
+You see hints in the **Problems** panel of the editor and of the playground, and
+in the output of [`modeller validate`](/docs/reference/modeller-cli#validate) for
+a workspace. Modeller looks for hints only when the model has no errors.
+
+## A stage that no behaviour reaches
+
+Code: `hint.stage.unreached`
+
+```text
+entity Loan
+  lifecycle Loan lifecycle
+    stage Requested
+    stage Active
+    stage Returned
+  end
+end
+```
+
+A [lifecycle](/docs/reference/rml-blocks/lifecycle) lists the stages of a thing. A
+`transition` in a [behaviour](/docs/reference/rml-blocks/behaviour) moves the
+thing from one stage to the next. If no transition has the stage in its `to`
+line, nothing in the model can cause that stage.
+
+**The question:** what must a person or a system do to cause this stage?
+
+- If you know the answer, add the behaviour with its transition.
+- If nothing causes it, remove the stage.
+
+The first stage never gets this hint, because a thing starts there. If a lifecycle
+has two or more stages and no transitions, you get one hint for the full
+lifecycle.
+
+## A fact that no rule uses
+
+Code: `hint.fact.unused`
+
+```text
+fact Member is active
+  type truth
+end
+```
+
+A [fact](/docs/reference/rml-blocks/fact) is information that a decision needs. If
+no rule has the fact as an `input`, the fact changes nothing.
+
+**The question:** which decision needs this information?
+
+- If you know the decision, add the fact to its rule.
+- If the information only describes a thing, make it a `field` of the entity.
+- If nothing needs it, remove the fact.
+
+A fact with `export` never gets this hint, because a different workspace can use it.
+
+## Turn a hint off
+
+Sometimes the model is correct and the hint does not apply. For example, a
+different system moves the loan to a stage. Write a comment immediately above the
+statement, with the code of the hint. Text after the code is for the reader:
+
+```text
+# @hint-off hint.fact.unused The rule for this comes in the next release.
+fact Member is active
+  type truth
+end
+```
+
+For a full file, write the comment immediately above the `rml` line:
+
+```text
+# @hint-off hint.stage.unreached
+rml 1.0
+```
+
+Each comment turns off one hint. To turn off two, write two comment lines.

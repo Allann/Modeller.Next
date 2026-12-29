@@ -168,7 +168,10 @@ public sealed class WorkspaceAnalysisPipeline(ILogger<WorkspaceAnalysisPipeline>
         var summary = outline.GroupBy(item => item.Kind, StringComparer.Ordinal)
             .Select(group => new SemanticCountDto(group.Key, group.Count()))
             .OrderBy(item => item.Kind, StringComparer.Ordinal).ToArray();
-        return WorkspaceOutcome.Success(new WorkspaceAnalyzeResponse("1.0", [], ComputeRoots(analyzed), outline, summary, projections, identity));
+        return WorkspaceOutcome.Success(new WorkspaceAnalyzeResponse("1.0", [], ComputeRoots(analyzed), outline, summary, projections, identity)
+        {
+            Hints = [.. analyzed.Hints.Select(hint => WorkspaceContractMappings.ToApiDiagnostic(new(hint.Code, hint.Message, hint.Location)))]
+        });
     }
 
     private static IReadOnlyList<SemanticOutlineItemDto> ComputeOutline(AnalyzedWorkspace analyzed)

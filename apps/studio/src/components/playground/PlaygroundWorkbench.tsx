@@ -193,7 +193,7 @@ export function PlaygroundWorkbench() {
         });
       }
       setProjection(response.projections[0]);
-      applyDiagnosticMarkers(response.diagnostics);
+      applyDiagnosticMarkers(response.diagnostics, response.hints);
       setDiagnosticCount(response.diagnostics.length);
       setStatus('idle');
       setErrorMessage(undefined);

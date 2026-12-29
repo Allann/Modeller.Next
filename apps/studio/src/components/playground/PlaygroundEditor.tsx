@@ -21,14 +21,19 @@ function modelUri(path: string): string {
 // source location (workspace-shape rejections, which the playground should
 // never actually trigger since it always sends a well-formed request) are
 // dropped here rather than attached to the wrong file.
-export function applyDiagnosticMarkers(diagnostics: readonly ApiDiagnostic[]): void {
-  const byPath = new Map<string, ApiDiagnostic[]>();
-  for (const diagnostic of diagnostics) {
-    if (!diagnostic.location) continue;
-    const entries = byPath.get(diagnostic.location.document) ?? [];
-    entries.push(diagnostic);
-    byPath.set(diagnostic.location.document, entries);
-  }
+// Hints are questions about a valid model, so they get a lower severity.
+export function applyDiagnosticMarkers(diagnostics: readonly ApiDiagnostic[], hints: readonly ApiDiagnostic[] = []): void {
+  const byPath = new Map<string, { diagnostic: ApiDiagnostic; severity: monaco.MarkerSeverity }[]>();
+  const add = (items: readonly ApiDiagnostic[], severity: monaco.MarkerSeverity) => {
+    for (const diagnostic of items) {
+      if (!diagnostic.location) continue;
+      const entries = byPath.get(diagnostic.location.document) ?? [];
+      entries.push({ diagnostic, severity });
+      byPath.set(diagnostic.location.document, entries);
+    }
+  };
+  add(diagnostics, monaco.MarkerSeverity.Error);
+  add(hints, monaco.MarkerSeverity.Info);
 
   for (const model of monaco.editor.getModels()) {
     const path = model.uri.path.replace(/^\/workspace\//, '');
@@ -36,11 +41,11 @@ export function applyDiagnosticMarkers(diagnostics: readonly ApiDiagnostic[]): v
     monaco.editor.setModelMarkers(
       model,
       'modeller-api',
-      entries.map((diagnostic) => {
+      entries.map(({ diagnostic, severity }) => {
         const location = diagnostic.location!;
         const startColumn = Math.max(location.column, 1);
         return {
-          severity: monaco.MarkerSeverity.Error,
+          severity,
           message: diagnostic.message,
           code: diagnostic.code,
           startLineNumber: Math.max(location.line, 1),

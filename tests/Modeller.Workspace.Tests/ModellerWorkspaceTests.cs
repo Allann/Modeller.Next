@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Modeller.Configuration;
 using Modeller.Model;
+using Modeller.Parsing;
 using Modeller.Projections;
 using Modeller.Workspace;
 using Xunit;
@@ -84,6 +85,48 @@ public sealed class ModellerWorkspaceTests
         Assert.Contains(analyzed.Package.AuthoredRevision.Definitions, definition => definition is RuleDefinition);
         Assert.Contains(analyzed.Package.AuthoredRevision.Definitions, definition => definition is BehaviourDefinition);
         Assert.Equal(2, analyzed.IdentifiedDocuments.Length);
+    }
+
+    [Fact]
+    public void Analyze_locates_a_hint_in_the_submitted_source_with_ephemeral_and_with_durable_identities()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var source = ContextAndEntityDocument + "\nfact Applicant is known\n  type truth\nend\n";
+        var draft = new WorkspaceInput(
+            [new(LogicalPath.Create("model/context.rml"), source), new(LogicalPath.Create("model/rules.rml"), FactsAndRuleDocument)],
+            IdentityStrategy.Ephemeral.Instance, new WorkspaceConfigurationInput("1.0", "generated/"));
+        var ephemeral = Assert.IsType<WorkspaceOutcome<AnalyzedWorkspace>.Success>(ModellerWorkspace.Analyze(draft, token)).Value;
+        var registry = Assert.IsType<WorkspaceOutcome<WorkspaceIdentityRegistry>.Success>(ModellerWorkspace.Export(ephemeral)).Value;
+
+        var durable = Assert.IsType<WorkspaceOutcome<AnalyzedWorkspace>.Success>(
+            ModellerWorkspace.Analyze(draft with { Identity = new IdentityStrategy.Durable(registry) }, token)).Value;
+
+        Assert.All([ephemeral, durable], analyzed =>
+        {
+            var hint = Assert.Single(analyzed.Hints);
+            Assert.Equal(ModellingHints.FactUnused, hint.Code);
+            Assert.Equal("model/context.rml", hint.Location.Document);
+            Assert.Equal(11, hint.Location.Line);
+        });
+    }
+
+    [Fact]
+    public void Analyze_locates_a_hint_in_the_second_context_of_a_workspace()
+    {
+        var input = TwoContextEphemeralWorkspace() with
+        {
+            Documents =
+            [
+                new(LogicalPath.Create("model/child-care.rml"), ChildCareExportingDocument),
+                new(LogicalPath.Create("model/centre-operations.rml"), CentreOperationsImportingDocument + "\nfact Centre is open\n  type truth\nend\n"),
+            ]
+        };
+
+        var analyzed = Assert.IsType<WorkspaceOutcome<AnalyzedWorkspace>.Success>(ModellerWorkspace.Analyze(input, TestContext.Current.CancellationToken)).Value;
+
+        var hint = Assert.Single(analyzed.Hints);
+        Assert.Equal(ModellingHints.FactUnused, hint.Code);
+        Assert.Equal(("model/centre-operations.rml", 7), (hint.Location.Document, hint.Location.Line));
     }
 
     [Fact]

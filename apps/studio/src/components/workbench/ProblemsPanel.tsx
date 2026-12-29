@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { editor as monacoEditor } from 'monaco-editor';
+import { editor as monacoEditor, MarkerSeverity } from 'monaco-editor';
 
 interface ProblemRow {
   key: string;
@@ -9,6 +9,11 @@ interface ProblemRow {
   line: number;
   message: string;
   severity: number;
+}
+
+function severityIcon(severity: number): string {
+  if (severity >= MarkerSeverity.Error) return '⛔';
+  return severity >= MarkerSeverity.Warning ? '⚠' : '💡';
 }
 
 // Reads Monaco's own marker system, which monaco-editor-wrapper's language
@@ -42,7 +47,7 @@ export function ProblemsPanel({ onNavigate }: { onNavigate: (path: string, line:
       ) : (
         problems.map((problem) => (
           <div key={problem.key} className="problem-row" onClick={() => onNavigate(problem.path, problem.line)}>
-            <span>{problem.severity >= 8 ? '⛔' : '⚠'}</span>
+            <span>{severityIcon(problem.severity)}</span>
             <span>
               {problem.path}:{problem.line} — {problem.message}
             </span>

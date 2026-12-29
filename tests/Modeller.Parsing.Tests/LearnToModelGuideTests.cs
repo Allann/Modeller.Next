@@ -32,6 +32,19 @@ public sealed partial class LearnToModelGuideTests
 
     [Theory]
     [MemberData(nameof(StepPages))]
+    public async Task Only_step_two_causes_a_hint_because_its_stages_wait_for_step_three(string page)
+    {
+        var model = Model(await ReadPage(page));
+        SourceDocument[] documents = [new(model.Path, model.Content)];
+
+        var parsed = DefinitionParser.Parse(documents, ParseOptions.EditorLanguage1, TestContext.Current.CancellationToken);
+        var hints = ModellingHints.Find([parsed.Package!], parsed.Provenance, documents);
+
+        Assert.Equal(page.StartsWith('2') ? [ModellingHints.StageUnreached] : [], hints.Select(hint => hint.Code));
+    }
+
+    [Theory]
+    [MemberData(nameof(StepPages))]
     public async Task The_playground_link_opens_the_model_that_the_page_shows(string page)
     {
         var text = await ReadPage(page);

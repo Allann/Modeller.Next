@@ -110,6 +110,8 @@ export interface SemanticCountDto {
 export interface WorkspaceAnalyzeResponse {
   apiVersion: string;
   diagnostics: ApiDiagnostic[];
+  // Questions about a valid model. Optional, because the playground can run against an older API.
+  hints?: ApiDiagnostic[];
   roots: RootSummaryDto[];
   outline: SemanticOutlineItemDto[];
   summary: SemanticCountDto[];

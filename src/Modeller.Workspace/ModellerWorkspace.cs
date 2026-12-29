@@ -24,7 +24,11 @@ public sealed record AnalyzedWorkspace(
     ImmutableArray<SourceProvenance> Provenance,
     IdentityStrategy Identity,
     ImmutableArray<LoadedContextPackage> Contexts,
-    ImmutableArray<ContextDependency> Dependencies);
+    ImmutableArray<ContextDependency> Dependencies)
+{
+    /// <summary>Questions about a valid model. They are not diagnostics, so they never make the analysis fail.</summary>
+    public ImmutableArray<ModellingHint> Hints { get; init; } = [];
+}
 
 /// <summary>
 /// The transport-neutral seam for analyzing, projecting, and exporting a Modeller workspace —
@@ -86,7 +90,10 @@ public static class ModellerWorkspace
         }).ToImmutableArray();
         return WorkspaceOutcome.Success(new AnalyzedWorkspace(
             identified.ToImmutable(), parsed.Package!, configured.Configuration!, remappedProvenance, input.Identity,
-            [parsed.Package!], []));
+            [parsed.Package!], [])
+        {
+            Hints = FindHints([parsed.Package!], remappedProvenance, input)
+        });
     }
 
     /// <summary>The multi-context counterpart of the single-context path above: routes through
@@ -115,8 +122,15 @@ public static class ModellerWorkspace
         }).ToImmutableArray();
         return WorkspaceOutcome.Success(new AnalyzedWorkspace(
             identified.ToImmutable(), parsed.Contexts[0], configuration, remappedProvenance, input.Identity,
-            parsed.Contexts, parsed.Dependencies));
+            parsed.Contexts, parsed.Dependencies)
+        {
+            Hints = FindHints(parsed.Contexts, remappedProvenance, input)
+        });
     }
+
+    private static ImmutableArray<ModellingHint> FindHints(
+        ImmutableArray<LoadedContextPackage> contexts, ImmutableArray<SourceProvenance> provenance, WorkspaceInput input) =>
+        ModellingHints.Find(contexts, provenance, [.. input.Documents.Select(document => new SourceDocument(document.Path.Value, document.Content))]);
 
     private static SourceSpan? RemapLocation(
         SourceSpan? location,

@@ -140,6 +140,31 @@ public sealed class RmlLspServerTests
     }
 
     [Fact]
+    public async Task DidOpen_publishes_a_hint_as_information_with_a_link_to_its_explanation()
+    {
+        const string text = "rml 1.0\ncontext Library\n  version 1.0.0\nend\nfact Member is active\n  type truth\nend\n";
+
+        var frames = await RunAsync(InputOf(DidOpenNotification(text: text)));
+
+        var hint = Assert.Single(Assert.Single(frames).GetProperty("params").GetProperty("diagnostics").EnumerateArray());
+        Assert.Equal("hint.fact.unused", hint.GetProperty("code").GetString());
+        Assert.Equal(3, hint.GetProperty("severity").GetInt32());
+        Assert.Equal(4, hint.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32());
+        Assert.EndsWith("/docs/reference/modelling-hints", hint.GetProperty("codeDescription").GetProperty("href").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DidOpen_publishes_a_mistake_as_an_error()
+    {
+        const string text = "rml 1.0\ncontext Library\n  version 1.0.0\nend\nentiti Loan\nend\n";
+
+        var frames = await RunAsync(InputOf(DidOpenNotification(text: text)));
+
+        var mistake = Assert.Single(Assert.Single(frames).GetProperty("params").GetProperty("diagnostics").EnumerateArray());
+        Assert.Equal(1, mistake.GetProperty("severity").GetInt32());
+    }
+
+    [Fact]
     public async Task DidOpen_loads_sibling_sources_declared_by_the_workspace_configuration_so_a_shared_context_is_visible()
     {
         var workspaceRoot = Directory.CreateTempSubdirectory().FullName;

@@ -355,6 +355,27 @@ test('a refresh restores the in-progress draft from sessionStorage, not the pris
   await expect(page.locator('.view-lines')).toContainText('Something Else');
 });
 
+test('a hint shows in the problems panel, but the model stays valid', async ({ page }) => {
+  await mockSupportedViews(page);
+  await mockGenerate(page);
+  await mockAnalyze(page, (body) => ({
+    ...cleanResponse(body),
+    hints: [{
+      code: 'hint.fact.unused',
+      message: "No rule uses the fact 'Payment is confirmed'.",
+      location: { document: 'model/facts/payment-confirmation.modeller', line: 2, column: 1, length: 25 },
+    }],
+  }));
+
+  await page.goto('/');
+
+  const row = page.locator('.problem-row');
+  await expect(row).toContainText("No rule uses the fact 'Payment is confirmed'.");
+  await expect(row).toContainText('💡');
+  await expect(page.getByRole('status')).toContainText('Ready');
+  await expect(page.getByLabel('Model explorer')).toContainText('Valid');
+});
+
 test('an analysis-service failure surfaces a status banner without crashing the app', async ({ page }) => {
   await mockSupportedViews(page);
   await page.route('**/v1/workspace/analyze', (route) => route.fulfill({ status: 503, json: { apiVersion: '1.0', diagnostics: [], roots: [], projections: [] } }));
