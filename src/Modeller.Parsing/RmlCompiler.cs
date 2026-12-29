@@ -38,10 +38,12 @@ public static partial class RmlCompiler
         if (cancellationToken.IsCancellationRequested) return new(null, [], [], true);
         var parsed = ParseNodes(sources, options, cancellationToken);
         if (cancellationToken.IsCancellationRequested) return new(null, [], [], true);
-        if (parsed.Diagnostic is not null) return new(null, [], [parsed.Diagnostic], false);
+        var mistakes = parsed.Diagnostics.Concat(CheckStatements(parsed.Roots)).ToList();
+        if (parsed.Diagnostics.Length > 0) return new(null, [], InDocumentOrder(mistakes), false);
         try
         {
-            var model = Build(parsed.Roots);
+            var model = Build(parsed.Roots, mistakes);
+            if (mistakes.Count > 0) return new(null, [], InDocumentOrder(mistakes), false);
             var saf = new SourceDocument(".modeller/compiled.rml.saf", model.Saf);
             var result = DefinitionParser.Parse([saf], options, cancellationToken);
             var provenance = ToProvenance(model.Symbols);
@@ -50,11 +52,11 @@ public static partial class RmlCompiler
         }
         catch (RmlException exception)
         {
-            return new(null, [], [new(exception.Code, exception.Message, Span(exception.Node))], false);
+            return new(null, [], InDocumentOrder([.. mistakes, new(exception.Code, exception.Message, Span(exception.Node))]), false);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return new(null, [], [new("rml.source.invalid", "RML source is malformed or incomplete.", null)], false);
+            return new(null, [], MistakesOrInvalidSource(mistakes), false);
         }
     }
 
@@ -74,10 +76,12 @@ public static partial class RmlCompiler
         if (cancellationToken.IsCancellationRequested) return new([], [], [], [], true);
         var parsed = ParseNodes(sources, options, cancellationToken);
         if (cancellationToken.IsCancellationRequested) return new([], [], [], [], true);
-        if (parsed.Diagnostic is not null) return new([], [], [], [parsed.Diagnostic], false);
+        var mistakes = parsed.Diagnostics.Concat(CheckStatements(parsed.Roots)).ToList();
+        if (parsed.Diagnostics.Length > 0) return new([], [], [], InDocumentOrder(mistakes), false);
         try
         {
-            var built = BuildWorkspace(parsed.Roots);
+            var built = BuildWorkspace(parsed.Roots, mistakes);
+            if (mistakes.Count > 0) return new([], [], [], InDocumentOrder(mistakes), false);
             var contexts = ImmutableArray.CreateBuilder<LoadedContextPackage>();
             var diagnostics = ImmutableArray.CreateBuilder<ParseDiagnostic>();
             var provenance = ToProvenance(built.Symbols);
@@ -95,11 +99,11 @@ public static partial class RmlCompiler
         }
         catch (RmlException exception)
         {
-            return new([], [], [], [new(exception.Code, exception.Message, Span(exception.Node))], false);
+            return new([], [], [], InDocumentOrder([.. mistakes, new(exception.Code, exception.Message, Span(exception.Node))]), false);
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return new([], [], [], [new("rml.source.invalid", "RML source is malformed or incomplete.", null)], false);
+            return new([], [], [], MistakesOrInvalidSource(mistakes), false);
         }
     }
 
@@ -233,43 +237,109 @@ public static partial class RmlCompiler
         return identities.ToImmutable();
     }
 
-    private static (ImmutableArray<Node> Roots, ParseDiagnostic? Diagnostic) ParseNodes(
+    /// <summary>Reads every statement into a tree. It continues after a mistake, so that the author sees independent
+    /// mistakes together, but it does not report the side effects of an earlier mistake in the same document.</summary>
+    private static (ImmutableArray<Node> Roots, ImmutableArray<ParseDiagnostic> Diagnostics) ParseNodes(
         SourceDocument[] sources, ParseOptions options, CancellationToken cancellationToken)
     {
-        if (CheckSources(sources, options) is { } sourceDiagnostic) return ([], sourceDiagnostic);
-        var roots = ImmutableArray.CreateBuilder<Node>();
-        var stack = new Stack<Node>();
-        string? pendingId = null;
+        if (CheckSources(sources, options) is { } sourceDiagnostic) return ([], [sourceDiagnostic]);
+        var lines = SourceLines(sources).ToArray();
+        var reader = new NodeReader(lines, options);
         var count = 0;
         var tokenCount = 0;
-        foreach (var (raw, line) in SourceLines(sources))
+        for (var index = 0; index < lines.Length; index++)
         {
-            if (cancellationToken.IsCancellationRequested) return ([], null);
+            if (cancellationToken.IsCancellationRequested) return ([], []);
+            var (raw, line) = lines[index];
+            tokenCount += raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (!raw.TrimStart().StartsWith('#')) count++;
+            if (CheckLimits(tokenCount, count, options, line) is { } limitDiagnostic) return ([], [limitDiagnostic]);
+            index = reader.Read(index);
+        }
+        reader.CloseDocument();
+        return (reader.Roots.ToImmutable(), reader.Diagnostics.ToImmutable());
+    }
+
+    /// <summary>Builds the tree one line at a time and recovers from structural mistakes.</summary>
+    private sealed class NodeReader((string Raw, SourceSpan Line)[] lines, ParseOptions options)
+    {
+        private readonly Stack<Node> _open = new();
+        private string? _document;
+        private string? _pendingId;
+        private bool _documentHasMistake;
+
+        public ImmutableArray<Node>.Builder Roots { get; } = ImmutableArray.CreateBuilder<Node>();
+        public ImmutableArray<ParseDiagnostic>.Builder Diagnostics { get; } = ImmutableArray.CreateBuilder<ParseDiagnostic>();
+
+        /// <summary>Reads the line at <paramref name="index"/>. Returns the index of the last line that it used.</summary>
+        public int Read(int index)
+        {
+            var (raw, line) = lines[index];
+            if (line.Document != _document) { CloseDocument(); _document = line.Document; }
             var text = raw.Trim();
-            tokenCount += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
-            var isComment = text.StartsWith('#');
-            if (!isComment) count++;
-            if (CheckLimits(tokenCount, count, options, line) is { } limitDiagnostic) return ([], limitDiagnostic);
-            if (isComment) { pendingId = DeclaredIdentity(text) ?? pendingId; continue; }
-            if (text == "end")
+            if (text.StartsWith('#')) { _pendingId = DeclaredIdentity(text) ?? _pendingId; return index; }
+            if (text == "end") { CloseBlock(line); return index; }
+
+            _open.TryPeek(out var parent);
+            var keyword = text.Split(' ', 2)[0];
+            if (!RmlGrammar.IsAllowedStatement(keyword, parent?.Keyword))
             {
-                if (!stack.TryPop(out _)) return ([], new("rml.block.unexpected-end", "An 'end' has no open RML block.", line));
-                continue;
+                var startsNewDeclaration = parent is not null && StartsNewDeclaration(raw, keyword);
+                Report(UnexpectedStatement(keyword, parent, startsNewDeclaration, line));
+                if (!startsNewDeclaration) { _pendingId = null; return LastLineOfBlock(index, parent); }
+                _open.Clear();
+                parent = null;
             }
-            stack.TryPeek(out var parent);
-            var parentKeyword = parent?.Keyword;
-            var (node, statementDiagnostic) = ReadStatement(raw, line, parentKeyword, pendingId, options);
-            if (node is null) return ([], statementDiagnostic);
-            pendingId = null;
-            if (parent is not null) parent.Children.Add(node); else roots.Add(node);
-            if (RmlGrammar.OpensBlock(node.Keyword, parentKeyword)) stack.Push(node);
+            Add(ReadStatement(raw, line, _pendingId, options), parent);
+            return index;
         }
-        if (stack.Count > 0)
+
+        /// <summary>Reports a block that is still open, because a block cannot continue in the next document.</summary>
+        public void CloseDocument()
         {
-            var unclosed = stack.Peek();
-            return ([], new("rml.block.unclosed", $"The '{unclosed.Keyword}' block requires 'end'.", Span(unclosed)));
+            if (_open.TryPeek(out var unclosed) && !_documentHasMistake)
+                Report(new("rml.block.unclosed", $"The '{unclosed.Keyword}' block requires 'end'.", Span(unclosed)));
+            _open.Clear();
+            _documentHasMistake = false;
         }
-        return (roots.ToImmutable(), null);
+
+        private void CloseBlock(SourceSpan line)
+        {
+            if (!_open.TryPop(out _) && !_documentHasMistake)
+                Report(new("rml.block.unexpected-end", "An 'end' has no open RML block.", line));
+        }
+
+        private void Add(Node node, Node? parent)
+        {
+            _pendingId = null;
+            if (parent is not null) parent.Children.Add(node); else Roots.Add(node);
+            if (RmlGrammar.OpensBlock(node.Keyword, parent?.Keyword)) _open.Push(node);
+        }
+
+        private void Report(ParseDiagnostic diagnostic)
+        {
+            _documentHasMistake = true;
+            Diagnostics.Add(diagnostic);
+        }
+
+        /// <summary>An unindented declaration inside a block shows that the block has no 'end'. A quoted name is a reference.</summary>
+        private static bool StartsNewDeclaration(string raw, string keyword) =>
+            Indentation(raw) == 0 && RmlGrammar.OpensBlock(keyword, null) && !raw[keyword.Length..].TrimStart().StartsWith('"');
+
+        /// <summary>Finds the end of the block that a rejected statement opens. The keyword is unknown, so only the
+        /// indentation can show whether the next lines belong to it.</summary>
+        private int LastLineOfBlock(int index, Node? parent)
+        {
+            var (raw, line) = lines[index];
+            var indentation = Indentation(raw);
+            var next = index + 1;
+            while (next < lines.Length && lines[next].Line.Document == line.Document && Indentation(lines[next].Raw) > indentation) next++;
+            var ownEnd = next < lines.Length && lines[next].Line.Document == line.Document && lines[next].Raw.Trim() == "end" &&
+                Indentation(lines[next].Raw) == indentation && (parent is null || parent.Column - 1 < indentation);
+            return ownEnd ? next : next - 1;
+        }
+
+        private static int Indentation(string raw) => raw.Length - raw.TrimStart().Length;
     }
 
     /// <summary>Every line that is not blank, with its location, in document order.</summary>
@@ -308,23 +378,19 @@ public static partial class RmlCompiler
             : new("parse.path.invalid", "RML document names must remain within the package.", null);
     }
 
-    /// <summary>Reads one statement line into a node, or explains why the statement is not valid in its parent block.</summary>
-    private static (Node? Node, ParseDiagnostic? Diagnostic) ReadStatement(
-        string raw, SourceSpan line, string? parentKeyword, string? declaredId, ParseOptions options)
+    private static Node ReadStatement(string raw, SourceSpan line, string? declaredId, ParseOptions options)
     {
         var text = raw.Trim();
         var split = text.IndexOf(' ');
         var keyword = split < 0 ? text : text[..split];
         var value = split < 0 ? string.Empty : Unquote(text[(split + 1)..].Trim());
-        if (!RmlGrammar.IsAllowedStatement(keyword, parentKeyword))
-            return (null, new("rml.statement.unexpected", $"'{keyword}' is not valid inside '{parentKeyword ?? "the document root"}'.", line));
         var id = declaredId;
         if (id is null && options.AllowTransientRmlIdentities && IdentityDeclarations.Contains(keyword) && !value.StartsWith('"'))
             id = Guid.CreateVersion7().ToString();
-        return (new(keyword, value, id, line.Document, line.Line, raw.IndexOf(keyword, StringComparison.Ordinal) + 1, raw.Length, []), null);
+        return new(keyword, value, id, line.Document, line.Line, raw.IndexOf(keyword, StringComparison.Ordinal) + 1, raw.Length, []);
     }
 
-    private static Model Build(ImmutableArray<Node> roots)
+    private static Model Build(ImmutableArray<Node> roots, List<ParseDiagnostic> mistakes)
     {
         RequireLanguageVersion1(roots);
         var context = Single(roots, "context");
@@ -335,7 +401,7 @@ public static partial class RmlCompiler
         Register(context);
         foreach (var node in roots.Where(item => item.Keyword is "entity" or "enumeration" or "fact" or "rule" or "behaviour"))
             RegisterDeclaration(node, Register, AddSymbol);
-        string Id(string name, Node owner) => ResolveId(name, owner, byName);
+        string Id(string name, Node owner) => ResolveId(name, owner, byName, mistakes);
         ValidateEntityOwnership(roots.Where(item => item.Keyword == "entity"), Id);
 
         var lines = new List<string> { "language 1.0", ContextHeader(context) };
@@ -349,7 +415,7 @@ public static partial class RmlCompiler
         return new(string.Join('\n', lines) + "\n", symbols.ToImmutableArray());
     }
 
-    private static WorkspaceModel BuildWorkspace(ImmutableArray<Node> roots)
+    private static WorkspaceModel BuildWorkspace(ImmutableArray<Node> roots, List<ParseDiagnostic> mistakes)
     {
         RequireLanguageVersion1(roots);
         var contextNodes = roots.Where(item => item.Keyword == "context").ToArray();
@@ -364,7 +430,7 @@ public static partial class RmlCompiler
         var ownerOf = ComputeContextOwnership(roots);
         foreach (var node in roots.Where(item => item.Keyword is "entity" or "enumeration" or "fact" or "rule" or "behaviour"))
             RegisterDeclaration(node, Register, AddSymbol);
-        string Id(string name, Node owner) => ResolveId(name, owner, byName);
+        string Id(string name, Node owner) => ResolveId(name, owner, byName, mistakes);
         ValidateEntityOwnership(roots.Where(item => item.Keyword == "entity"), Id);
 
         var dependencies = ResolveImports(contextNodes, byName, ownerOf);
@@ -412,8 +478,16 @@ public static partial class RmlCompiler
         symbols.Add(new(node.Id!, node.Document, node.Line, node.Column, node.TextLength, null));
     }
 
-    private static string ResolveId(string name, Node owner, Dictionary<string, Node> byName) =>
-        byName.TryGetValue(name, out var node) ? node.Id! : throw new RmlException("rml.reference.unresolved", $"RML reference '{name}' could not be resolved.", owner);
+    /// <summary>Resolves a name to its identity. It records an unresolved name as a mistake and returns
+    /// <see cref="Unresolved"/>, so that the build can continue and find more mistakes.</summary>
+    private static string ResolveId(string name, Node owner, Dictionary<string, Node> byName, List<ParseDiagnostic> mistakes)
+    {
+        if (byName.TryGetValue(name, out var node)) return node.Id!;
+        mistakes.Add(new("rml.reference.unresolved", $"RML reference '{name}' could not be resolved.", Span(owner)));
+        return Unresolved;
+    }
+
+    private const string Unresolved = "";
 
     /// <summary>Validates every entity's optional 'owner' clause: the named owner must resolve to
     /// a declared entity (via <paramref name="id"/>, the same unresolved-reference mechanism a
@@ -582,7 +656,7 @@ public static partial class RmlCompiler
             foreach (var relationship in entity.Children.Where(item => item.Keyword == "relationship"))
             {
                 var stages = MemberStages(relationship, entity, lifecycle, id);
-                lines.Add($"relationship owner={entity.Id} id={relationship.Id} name=\"{relationship.Value}\" slug={Slug(relationship.Value)} target={id(Child(relationship, "target").Value, relationship)} cardinality={Title(Child(relationship, "cardinality").Value)}{Flag(relationship, "optional")}{stages}");
+                lines.Add($"relationship owner={entity.Id} id={relationship.Id} name=\"{relationship.Value}\" slug={Slug(relationship.Value)} target={ReferenceId(relationship, "target", id)} cardinality={Title(Child(relationship, "cardinality").Value)}{Flag(relationship, "optional")}{stages}");
             }
         }
     }
@@ -609,7 +683,6 @@ public static partial class RmlCompiler
         {
             var inputs = rule.Children.Where(item => item.Keyword == "input").Select(item => id(item.Value, item)).ToArray();
             var when = Child(rule, "when");
-            if (!when.Value.Equals("all", StringComparison.OrdinalIgnoreCase)) throw new RmlException("rml.expression.unsupported", "RML 1.0 supports only 'when all'.", when);
             var operands = when.Children.Where(item => item.Keyword == "fact").Select(item => id(item.Value, item)).ToArray();
             var conclusion = Child(rule, "conclusion");
             var findings = rule.Children.Where(item => item.Keyword == "finding").Select(Finding).ToArray();
@@ -624,18 +697,19 @@ public static partial class RmlCompiler
     {
         foreach (var behaviour in behaviours)
         {
-            lines.Add($"behaviour id={behaviour.Id} name=\"{behaviour.Value}\" slug={Slug(behaviour.Value)} entity={id(Child(behaviour, "for").Value, behaviour)}");
+            lines.Add($"behaviour id={behaviour.Id} name=\"{behaviour.Value}\" slug={Slug(behaviour.Value)} entity={ReferenceId(behaviour, "for", id)}");
             EmitOwnedChildren(lines, behaviour, "outcome");
             EmitOwnedChildren(lines, behaviour, "event");
             EmitOwnedChildren(lines, behaviour, "effect");
             foreach (var requires in behaviour.Children.Where(item => item.Keyword == "requires"))
             {
+                if (id(requires.Value, requires) == Unresolved) continue;
                 var rule = byName[requires.Value];
                 var facts = rule.Children.Where(item => item.Keyword == "input").Select(item => id(item.Value, item)).ToArray();
                 lines.Add($"binding owner={behaviour.Id} rule={rule.Id} purpose=Requirement facts={string.Join(',', facts.Select(value => $"{value}:{value}"))}");
             }
             foreach (var transition in behaviour.Children.Where(item => item.Keyword == "transition"))
-                lines.Add($"transition owner={behaviour.Id} id={transition.Id} name=\"{transition.Value}\" slug={Slug(transition.Value)} lifecycle={id(Child(transition, "lifecycle").Value, transition)} source={id(Child(transition, "from").Value, transition)} target={id(Child(transition, "to").Value, transition)} outcome={id(Child(transition, "outcome").Value, transition)}");
+                lines.Add($"transition owner={behaviour.Id} id={transition.Id} name=\"{transition.Value}\" slug={Slug(transition.Value)} lifecycle={ReferenceId(transition, "lifecycle", id)} source={ReferenceId(transition, "from", id)} target={ReferenceId(transition, "to", id)} outcome={ReferenceId(transition, "outcome", id)}");
         }
     }
 
@@ -668,7 +742,7 @@ public static partial class RmlCompiler
         var resolved = stageNodes.Select(stageNode =>
         {
             var stageId = id(stageNode.Value, stageNode);
-            if (!lifecycleStageIds.Contains(stageId))
+            if (stageId != Unresolved && !lifecycleStageIds.Contains(stageId))
                 throw new RmlException("rml.field.stage-unresolved", $"'{member.Keyword} {member.Value}' references stage '{stageNode.Value}', which is not a stage of entity '{entity.Value}''s own lifecycle.", stageNode);
             return stageId;
         });
@@ -676,7 +750,7 @@ public static partial class RmlCompiler
     }
     private static string DecimalPrecision(string value)
     {
-        var match = Regex.Match(value, "^decimal\\((?<precision>[0-9]+),(?<scale>[0-9]+)\\)$", RegexOptions.CultureInvariant);
+        var match = DecimalType().Match(value);
         return match.Success ? $" precision={match.Groups["precision"].Value} scale={match.Groups["scale"].Value}" : "";
     }
     private static string CanonicalType(string value) => value.ToLowerInvariant() switch
@@ -692,6 +766,11 @@ public static partial class RmlCompiler
     };
     private static Node Single(IEnumerable<Node> nodes, string keyword) => nodes.SingleOrDefault(item => item.Keyword == keyword) ?? throw new RmlException("rml.statement.required", $"One '{keyword}' declaration is required.", nodes.First());
     private static Node Child(Node node, string keyword) => node.Children.SingleOrDefault(item => item.Keyword == keyword) ?? throw new RmlException("rml.statement.required", $"'{node.Keyword}' requires '{keyword}'.", node);
+    private static string ReferenceId(Node node, string keyword, Func<string, Node, string> id)
+    {
+        var reference = Child(node, keyword);
+        return id(reference.Value, reference);
+    }
     private static string RequiredId(Node node)
     {
         if (node.Id is null) throw new RmlException("rml.identity.required", $"'{node.Keyword} {node.Value}' requires tooling-managed '# @id=<uuidv7>' metadata.", node);
@@ -714,6 +793,7 @@ public static partial class RmlCompiler
     private static SourceSpan Span(Node node) => new(node.Document, node.Line, node.Column, node.TextLength);
     private static readonly HashSet<string> IdentityDeclarations = ["context", "entity", "lifecycle", "stage", "field", "relationship", "enumeration", "member", "fact", "rule", "conclusion", "behaviour", "outcome", "transition", "event", "effect"];
     [GeneratedRegex("^#\\s*@id=(?<id>[0-9a-fA-F-]{36})\\s*$", RegexOptions.CultureInvariant)] private static partial Regex Identity();
+    [GeneratedRegex("^decimal\\((?<precision>[0-9]+),(?<scale>[0-9]+)\\)$", RegexOptions.CultureInvariant)] private static partial Regex DecimalType();
     [GeneratedRegex("[^a-z0-9]+", RegexOptions.CultureInvariant)] private static partial Regex SlugCharacters();
     [GeneratedRegex("\"(?<quoted>[^\"]+)\"|(?<bare>\\S+)", RegexOptions.CultureInvariant)] private static partial Regex QuotedTokens();
     private sealed record Node(string Keyword, string Value, string? Id, string Document, int Line, int Column, int TextLength, List<Node> Children);
