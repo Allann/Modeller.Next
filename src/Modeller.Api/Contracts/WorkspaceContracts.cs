@@ -87,8 +87,16 @@ public sealed record WorkspaceGenerateResponse(
     IReadOnlyList<GeneratedArtifactDto> Artifacts);
 
 public sealed record WorkspaceCompletionRequest(WorkspaceAnalyzeRequest Workspace, string Path, int Line, int Column);
-public sealed record CompletionItemDto(string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn);
+/// <param name="Documentation">Markdown help for a keyword, or null.</param>
+/// <param name="Snippet">A full block with TextMate placeholders to insert in place of <paramref name="InsertText"/>, or null.</param>
+public sealed record CompletionItemDto(
+    string Label, string Kind, string Detail, string InsertText, int ReplacementStartColumn,
+    string? Documentation = null, string? Snippet = null);
 public sealed record WorkspaceCompletionResponse(string ApiVersion, IReadOnlyList<CompletionItemDto> Items, IReadOnlyList<ApiDiagnostic> Diagnostics);
+
+public sealed record WorkspaceHoverRequest(WorkspaceAnalyzeRequest Workspace, string Path, int Line, int Column);
+public sealed record KeywordHoverDto(string Markdown, int StartColumn, int EndColumn);
+public sealed record WorkspaceHoverResponse(string ApiVersion, KeywordHoverDto? Hover, IReadOnlyList<ApiDiagnostic> Diagnostics);
 
 /// <summary>Response for <c>POST /v1/workspace/export</c> (issue #73): the post-identity-application
 /// document text and the durable registry harvested from it, so a caller (the playground) can turn

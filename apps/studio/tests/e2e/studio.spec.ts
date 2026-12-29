@@ -47,6 +47,33 @@ test('studio loads, lists sample documents, opens one in Monaco', async ({ page 
   await expect(page.locator('.view-lines')).toContainText('entity Booking');
 });
 
+test('the editor explains a keyword, marks an error at its line, and inserts quoted references', async ({ page }) => {
+  const { root, documentPath } = await createStandaloneWorkspace();
+  try {
+    await writeFile(documentPath, 'rml 1.0\ncontext Standalone Workspace\n  version 1.0.0\nend\nentity Order\n  field Total\n    type banana\n  end\nend\n');
+    await openStandaloneDocument(page, root);
+
+    await page.locator('.view-line').getByText('entity', { exact: true }).first().hover();
+    const hover = page.locator('.monaco-hover:visible');
+    await expect(hover).toContainText('Describe a thing that the business tracks one by one.', { timeout: 15_000 });
+    await expect(hover).not.toContainText('"kind"');
+
+    const marker = page.locator('.squiggly-error').first();
+    await expect(marker).toBeVisible();
+    const lineOf = async (text: string) => (await page.locator('.view-line').filter({ hasText: text }).first().boundingBox())!.y;
+    expect(Math.abs((await marker.boundingBox())!.y - (await lineOf('type banana')))).toBeLessThan(10);
+
+    await page.locator('.view-line').filter({ hasText: 'type banana' }).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('behaviour Place order\n');
+    await page.keyboard.type('for ');
+    await page.locator('.suggest-widget').getByText('Order', { exact: true }).first().click();
+    await expect(page.locator('.view-lines')).toContainText('for "Order"');
+  } finally {
+    await removeWorkspace(root);
+  }
+});
+
 test('opening a single package document does not show a false context-declaration diagnostic', async ({ page }) => {
   // Regression test for issue #59/#116: booking.modeller declares no context of its own (only
   // context.modeller does), and used to show a false "context declaration required" diagnostic

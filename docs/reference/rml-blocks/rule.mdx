@@ -1,6 +1,6 @@
 ---
 title: rule block
-description: Declare an explained business decision.
+description: Describe a decision that the business makes from facts.
 ---
 
 A `rule` is a document-root block. RML 1.0 requires a `when all` block and one `conclusion`. Use `input` for each referenced fact and `finding` for stable explanation codes.
@@ -19,3 +19,9 @@ end
 ```
 
 A finding disposition is `true`, `false`, or `missing`.
+
+## When to use it
+
+Use it when something must be true before an action can succeed. Read the rule aloud: 'When all of these are true, then ...'.
+
+Do not use it to change something. A rule only gives an answer. A behaviour makes the change.

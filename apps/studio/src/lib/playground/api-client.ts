@@ -212,6 +212,27 @@ export interface CompletionItemDto {
   detail: string;
   insertText: string;
   replacementStartColumn: number;
+  documentation?: string | null;
+  snippet?: string | null;
+}
+
+export interface KeywordHoverDto { markdown: string; startColumn: number; endColumn: number }
+
+export async function hoverWorkspace(
+  documents: readonly WorkspaceDocumentDto[], identity: IdentityDto, configuration: ConfigurationDto,
+  path: string, line: number, column: number, signal?: AbortSignal,
+): Promise<KeywordHoverDto | null> {
+  try {
+    const response = await fetch(`${API_BASE}/v1/workspace/hover`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ workspace: { documents, identity, configuration, projections: [] }, path, line, column }),
+    });
+    if (!response.ok) return null;
+    return ((await response.json()) as { hover: KeywordHoverDto | null }).hover ?? null;
+  } catch {
+    // Hover is an optional editor aid, the same as completion below.
+    return null;
+  }
 }
 
 export async function completeWorkspace(

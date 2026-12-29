@@ -278,6 +278,49 @@ public sealed class RmlLspServerTests
         Assert.Equal("Determine ACCS eligibility", completion.GetProperty("textEdit").GetProperty("newText").GetString());
     }
 
+    [Theory]
+    [InlineData(true, 2, "field ${1:Name}\n  type ${2:text}\nend")]
+    [InlineData(false, 1, "field")]
+    public async Task Completion_inserts_a_block_only_when_the_client_supports_snippets(bool snippetSupport, int format, string newText)
+    {
+        var frames = await RunAsync(InputOf(
+            new
+            {
+                jsonrpc = "2.0",
+                id = 1,
+                method = "initialize",
+                @params = new { capabilities = new { textDocument = new { completion = new { completionItem = new { snippetSupport } } } } }
+            },
+            DidOpenNotification(text: "rml 1.0\nentity Order\n  fie"),
+            RequestAt("textDocument/completion", 2, 5)));
+
+        var item = Assert.Single(ResponseFor(frames, 2).GetProperty("result").GetProperty("items").EnumerateArray());
+        Assert.Equal(format, item.GetProperty("insertTextFormat").GetInt32());
+        Assert.Equal(newText, item.GetProperty("textEdit").GetProperty("newText").GetString());
+        Assert.Equal("Describe one thing that you must know about an entity.", item.GetProperty("detail").GetString());
+        Assert.Contains("Use it for information", item.GetProperty("documentation").GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public async Task Hover_explains_a_keyword_although_the_model_has_errors()
+    {
+        var frames = await RunAsync(InputOf(
+            DidOpenNotification(text: "rml 1.0\nentity Order\n  colour red\n"),
+            RequestAt("textDocument/hover", 1, 2)));
+
+        var hover = ResponseFor(frames, 2).GetProperty("result");
+        Assert.Contains("Describe a thing that the business tracks one by one.", hover.GetProperty("contents").GetProperty("value").GetString());
+        Assert.Equal(6, hover.GetProperty("range").GetProperty("end").GetProperty("character").GetInt32());
+    }
+
+    private static object RequestAt(string method, int line, int character) => new
+    {
+        jsonrpc = "2.0",
+        id = 2,
+        method,
+        @params = new { textDocument = new { uri = FixtureUri }, position = new { line, character } }
+    };
+
     [Fact]
     public async Task Hover_returns_the_symbol_title_and_range()
     {

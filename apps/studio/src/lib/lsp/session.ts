@@ -10,6 +10,7 @@
 // open), so multiplexing is safe to do entirely client-side.
 import type * as Monaco from 'monaco-editor';
 import { LspConnection } from './protocol';
+import { toMonacoRange, type LspRange } from './convert';
 import { registerLanguageProviders, toMonacoSeverity } from './monaco-bridge';
 
 interface InitializeResult {
@@ -62,7 +63,7 @@ function getSession(monaco: typeof Monaco): Promise<SessionState> {
         textDocument: {
           synchronization: { didSave: false },
           hover: { contentFormat: ['plaintext', 'markdown'] },
-          completion: { completionItem: { snippetSupport: false } },
+          completion: { completionItem: { snippetSupport: true, documentationFormat: ['markdown'] } },
           publishDiagnostics: {},
           semanticTokens: { requests: { full: true } },
         },
@@ -73,7 +74,7 @@ function getSession(monaco: typeof Monaco): Promise<SessionState> {
     connection.onNotification('textDocument/publishDiagnostics', (params) => {
       const { uri, diagnostics } = params as {
         uri: string;
-        diagnostics: { range: Monaco.IRange; message: string; severity?: number; code?: string }[];
+        diagnostics: { range: LspRange; message: string; severity?: number; code?: string }[];
       };
       const document = openDocuments.get(uri);
       if (!document) return;
@@ -81,10 +82,7 @@ function getSession(monaco: typeof Monaco): Promise<SessionState> {
         document.model,
         'modeller-lsp',
         diagnostics.map((diagnostic) => ({
-          startLineNumber: diagnostic.range.startLineNumber,
-          startColumn: diagnostic.range.startColumn,
-          endLineNumber: diagnostic.range.endLineNumber,
-          endColumn: diagnostic.range.endColumn,
+          ...toMonacoRange(diagnostic.range),
           message: diagnostic.message,
           severity: toMonacoSeverity(monaco, diagnostic.severity),
           code: diagnostic.code,

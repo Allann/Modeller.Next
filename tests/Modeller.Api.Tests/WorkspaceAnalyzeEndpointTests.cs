@@ -381,6 +381,53 @@ public sealed class WorkspaceAnalyzeEndpointTests : IClassFixture<WebApplication
         Assert.Empty(body.Diagnostics);
     }
 
+    [Theory]
+    [InlineData(1, 2, "Give the version of the modelling language.")]
+    [InlineData(1, 6, null)]
+    public async Task Hover_explains_the_keyword_at_the_position(int line, int column, string? purpose)
+    {
+        var request = ReferenceWorkspaceRequest();
+        using var client = _factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync("/v1/workspace/hover",
+            new WorkspaceHoverRequest(request, request.Documents[0].Path, line, column), ApiJson.Options, TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<WorkspaceHoverResponse>(ApiJson.Options, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(body!.Diagnostics);
+        if (purpose is null) Assert.Null(body.Hover);
+        else Assert.Contains(purpose, body.Hover!.Markdown, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("missing.modeller", 1, "api.request.hover.path-invalid")]
+    [InlineData(null, 0, "api.request.hover.position-invalid")]
+    public async Task Hover_returns_a_structured_error_for_an_invalid_position(string? path, int line, string code)
+    {
+        var request = ReferenceWorkspaceRequest();
+        using var client = _factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync("/v1/workspace/hover",
+            new WorkspaceHoverRequest(request, path ?? request.Documents[0].Path, line, 1), ApiJson.Options, TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<WorkspaceHoverResponse>(ApiJson.Options, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(code, Assert.Single(body!.Diagnostics).Code);
+    }
+
+    [Fact]
+    public async Task Hover_returns_a_structured_error_for_malformed_json()
+    {
+        using var client = _factory.CreateClient();
+        using var content = new StringContent("{not-json", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync("/v1/workspace/hover", content, TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadFromJsonAsync<WorkspaceHoverResponse>(ApiJson.Options, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("api.request.malformed", Assert.Single(body!.Diagnostics).Code);
+    }
+
     [Fact]
     public async Task Complete_returns_a_structured_error_for_malformed_json()
     {

@@ -1,0 +1,18 @@
+---
+title: import block
+description: Use a fact that a different context exports.
+---
+
+An `import` is valid inside a `context`. Its name is a quoted reference to a fact that a different context exports. It requires one `from` statement, which names that context.
+
+```text
+import "Member is active"
+  from "Membership"
+end
+```
+
+## When to use it
+
+Use it when a rule in this context needs information that a different part of the business owns.
+
+Do not declare the same fact again in this context. Then the two facts can get different meanings.

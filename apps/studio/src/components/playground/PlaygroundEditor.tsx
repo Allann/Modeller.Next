@@ -11,7 +11,7 @@ import * as monaco from 'monaco-editor';
 import '@/lib/monaco-worker';
 import { MODELLER_EDITOR_OPTIONS, registerModellerLanguages, languageIdForPath } from '@/lib/monaco-languages';
 import { watchMonacoTheme } from '@/lib/monaco-theme';
-import type { ApiDiagnostic, WorkspaceDocumentDto } from '@/lib/playground/api-client';
+import type { ApiDiagnostic, CompletionItemDto, KeywordHoverDto, WorkspaceDocumentDto } from '@/lib/playground/api-client';
 
 function modelUri(path: string): string {
   return `file:///workspace/${path}`;
@@ -59,21 +59,25 @@ export function PlaygroundEditor({
   onChange,
   navigationTarget,
   provideCompletions,
+  provideHover,
 }: {
   documents: readonly WorkspaceDocumentDto[];
   activePath: string | undefined;
   onChange: (path: string, value: string) => void;
   navigationTarget?: { path: string; line: number; column: number; key: number };
-  provideCompletions?: (path: string, line: number, column: number, signal: AbortSignal) => Promise<readonly { label: string; kind: string; detail: string; insertText: string; replacementStartColumn: number }[]>;
+  provideCompletions?: (path: string, line: number, column: number, signal: AbortSignal) => Promise<readonly CompletionItemDto[]>;
+  provideHover?: (path: string, line: number, column: number, signal: AbortSignal) => Promise<KeywordHoverDto | null>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | undefined>(undefined);
   const modelsRef = useRef<Map<string, monaco.editor.ITextModel>>(new Map());
   const onChangeRef = useRef(onChange);
   const provideCompletionsRef = useRef(provideCompletions);
+  const provideHoverRef = useRef(provideHover);
   useEffect(() => {
     onChangeRef.current = onChange;
     provideCompletionsRef.current = provideCompletions;
+    provideHoverRef.current = provideHover;
   });
   const [ready, setReady] = useState(false);
 
@@ -83,6 +87,7 @@ export function PlaygroundEditor({
     const models = modelsRef.current;
     let cancelled = false;
     let completion: monaco.IDisposable | undefined;
+    let hover: monaco.IDisposable | undefined;
 
     void registerModellerLanguages(monaco).then(() => {
       // See the isCancelled-after-every-await note in languageclient-setup.ts —
@@ -104,10 +109,25 @@ export function PlaygroundEditor({
           if (controller.signal.aborted) return { suggestions: [] };
           const items = await provideCompletionsRef.current(path, position.lineNumber, position.column, controller.signal);
           return { suggestions: items.map((item) => ({
-            label: item.label, detail: item.detail, insertText: item.insertText,
+            label: item.label, detail: item.detail, insertText: item.snippet ?? item.insertText,
+            insertTextRules: item.snippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+            documentation: item.documentation ? { value: item.documentation } : undefined,
             kind: item.kind === 'keyword' ? monaco.languages.CompletionItemKind.Keyword : monaco.languages.CompletionItemKind.Reference,
             range: { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: item.replacementStartColumn, endColumn: position.column },
           })) };
+        },
+      });
+      hover = monaco.languages.registerHoverProvider('modeller-rml', {
+        provideHover: async (model, position, token) => {
+          const controller = new AbortController();
+          token.onCancellationRequested(() => controller.abort());
+          const path = model.uri.path.replace(/^\/workspace\//, '');
+          const result = await provideHoverRef.current?.(path, position.lineNumber, position.column, controller.signal);
+          if (!result) return null;
+          return {
+            contents: [{ value: result.markdown }],
+            range: { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: result.startColumn, endColumn: result.endColumn },
+          };
         },
       });
       setReady(true);
@@ -116,6 +136,7 @@ export function PlaygroundEditor({
     return () => {
       cancelled = true;
       completion?.dispose();
+      hover?.dispose();
       editorRef.current?.dispose();
       editorRef.current = undefined;
       for (const model of models.values()) model.dispose();

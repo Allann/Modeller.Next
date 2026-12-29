@@ -1,6 +1,6 @@
 ---
 title: behaviour block
-description: Declare an action for an entity.
+description: Describe something that a person or a system does to an entity.
 ---
 
 A `behaviour` is a document-root block. It requires `for`, can bind rules with `requires`, and can contain `outcome` and `transition` blocks.
@@ -19,3 +19,9 @@ behaviour Place order
   end
 end
 ```
+
+## When to use it
+
+Use it for each action that the business has a verb for, such as 'Approve loan'.
+
+Do not use a technical name such as 'Update loan'. It hides which action occurs, and why.

@@ -1,0 +1,17 @@
+---
+title: effect block
+description: Describe a result of the behaviour outside its entity.
+---
+
+An `effect` is valid inside a `behaviour`. RML 1.0 does not accept statements inside this block.
+
+```text
+effect Tell the next reader
+end
+```
+
+## When to use it
+
+Use it when the behaviour also causes a change in a different place, such as a message to the next reader.
+
+Do not use it for a change of stage. Use a transition for that.

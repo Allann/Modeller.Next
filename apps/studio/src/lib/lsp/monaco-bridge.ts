@@ -10,6 +10,10 @@
 // whichever open document Monaco is currently asking about.
 import type * as Monaco from 'monaco-editor';
 import { LspConnection } from './protocol';
+import {
+  toCompletionText, toLocations, toMarkdown, toMonacoRange,
+  type LspCompletionItem, type LspLocation, type LspMarkup, type LspRange,
+} from './convert';
 
 export function registerLanguageProviders(
   monaco: typeof Monaco,
@@ -23,12 +27,13 @@ export function registerLanguageProviders(
   disposables.push(
     monaco.languages.registerHoverProvider(languageId, {
       provideHover: async (model, position) => {
-        const result = await connection.request<{ contents: string; range?: Monaco.IRange } | null>('textDocument/hover', {
+        const result = await connection.request<{ contents: LspMarkup; range?: LspRange } | null>('textDocument/hover', {
           textDocument: { uri: model.uri.toString() },
           position: toLspPosition(position),
         });
-        if (!result) return null;
-        return { contents: [{ value: typeof result.contents === 'string' ? result.contents : JSON.stringify(result.contents) }], range: result.range };
+        const contents = toMarkdown(result?.contents);
+        if (!result || !contents) return null;
+        return { contents: [contents], range: result.range && toMonacoRange(result.range) };
       },
     }),
   );
@@ -37,8 +42,7 @@ export function registerLanguageProviders(
     monaco.languages.registerCompletionItemProvider(languageId, {
       triggerCharacters: ['"', ' '],
       provideCompletionItems: async (model, position) => {
-        type CompletionItem = { label: string; kind?: number; detail?: string };
-        const result = await connection.request<CompletionItem[] | { items: CompletionItem[] } | null>('textDocument/completion', {
+        const result = await connection.request<LspCompletionItem[] | { items: LspCompletionItem[] } | null>('textDocument/completion', {
           textDocument: { uri: model.uri.toString() },
           position: toLspPosition(position),
         });
@@ -51,13 +55,18 @@ export function registerLanguageProviders(
           endColumn: word.endColumn,
         };
         return {
-          suggestions: items.map((item) => ({
-            label: item.label,
-            kind: item.kind === 14 ? monaco.languages.CompletionItemKind.Keyword : monaco.languages.CompletionItemKind.Variable,
-            detail: item.detail,
-            insertText: item.label,
-            range,
-          })),
+          suggestions: items.map((item) => {
+            const text = toCompletionText(item, range);
+            return {
+              label: item.label,
+              kind: item.kind === 14 ? monaco.languages.CompletionItemKind.Keyword : monaco.languages.CompletionItemKind.Variable,
+              detail: item.detail,
+              documentation: toMarkdown(item.documentation),
+              insertText: text.insertText,
+              insertTextRules: text.isSnippet ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+              range: text.range,
+            };
+          }),
         };
       },
     }),
@@ -66,11 +75,11 @@ export function registerLanguageProviders(
   disposables.push(
     monaco.languages.registerDefinitionProvider(languageId, {
       provideDefinition: async (model, position) => {
-        const result = await connection.request<{ uri: string; range: Monaco.IRange }[] | null>('textDocument/definition', {
+        const result = await connection.request<LspLocation | LspLocation[] | null>('textDocument/definition', {
           textDocument: { uri: model.uri.toString() },
           position: toLspPosition(position),
         });
-        return (result ?? []).map((location) => ({ uri: monaco.Uri.parse(location.uri), range: location.range }));
+        return toLocations(result).map((location) => ({ uri: monaco.Uri.parse(location.uri), range: toMonacoRange(location.range) }));
       },
     }),
   );
@@ -78,12 +87,12 @@ export function registerLanguageProviders(
   disposables.push(
     monaco.languages.registerReferenceProvider(languageId, {
       provideReferences: async (model, position) => {
-        const result = await connection.request<{ uri: string; range: Monaco.IRange }[] | null>('textDocument/references', {
+        const result = await connection.request<LspLocation[] | null>('textDocument/references', {
           textDocument: { uri: model.uri.toString() },
           position: toLspPosition(position),
           context: { includeDeclaration: true },
         });
-        return (result ?? []).map((location) => ({ uri: monaco.Uri.parse(location.uri), range: location.range }));
+        return toLocations(result).map((location) => ({ uri: monaco.Uri.parse(location.uri), range: toMonacoRange(location.range) }));
       },
     }),
   );
@@ -93,11 +102,11 @@ export function registerLanguageProviders(
       provideRenameEdits: async (model, position, newName) => {
         const uri = model.uri.toString();
         const result = await connection.request<{
-          changes?: Record<string, { range: Monaco.IRange; newText: string }[]>;
+          changes?: Record<string, { range: LspRange; newText: string }[]>;
         } | null>('textDocument/rename', { textDocument: { uri }, position: toLspPosition(position), newName });
         const edits = (result?.changes?.[uri] ?? []).map((edit) => ({
           resource: model.uri,
-          textEdit: { range: edit.range, text: edit.newText },
+          textEdit: { range: toMonacoRange(edit.range), text: edit.newText },
           versionId: undefined,
         }));
         return { edits };
@@ -108,10 +117,19 @@ export function registerLanguageProviders(
   disposables.push(
     monaco.languages.registerDocumentSymbolProvider(languageId, {
       provideDocumentSymbols: async (model) => {
-        const result = await connection.request<Monaco.languages.DocumentSymbol[] | null>('textDocument/documentSymbol', {
+        type LspSymbol = { name: string; kind: number; range: LspRange; selectionRange: LspRange };
+        const result = await connection.request<LspSymbol[] | null>('textDocument/documentSymbol', {
           textDocument: { uri: model.uri.toString() },
         });
-        return result ?? [];
+        return (result ?? []).map((symbol) => ({
+          name: symbol.name,
+          detail: '',
+          // LSP symbol kinds count from 1, and Monaco's count from 0.
+          kind: symbol.kind - 1,
+          tags: [],
+          range: toMonacoRange(symbol.range),
+          selectionRange: toMonacoRange(symbol.selectionRange),
+        }));
       },
     }),
   );

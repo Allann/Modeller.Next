@@ -1,6 +1,6 @@
 ---
 title: conclusion block
-description: Name the result produced by a rule.
+description: Name the answer that the rule gives when all its facts are true.
 ---
 
 One `conclusion` block is required inside a `rule`. RML 1.0 does not accept statements inside this block.
@@ -9,3 +9,9 @@ One `conclusion` block is required inside a `rule`. RML 1.0 does not accept stat
 conclusion Ready
 end
 ```
+
+## When to use it
+
+Use words that the business uses for the answer, such as 'Member can borrow'.
+
+Do not name an action, such as 'Approve loan'. A rule gives an answer, and a behaviour acts on it.

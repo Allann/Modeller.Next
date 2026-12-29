@@ -19,6 +19,9 @@ public static class WorkspaceEndpoints
     private static readonly WorkspaceCompletionResponse MalformedCompletionRequestResponse = new(
         "1.0", [], [new("api.request.malformed", "The request body could not be parsed as a workspace completion request.")]);
 
+    private static readonly WorkspaceHoverResponse MalformedHoverRequestResponse = new(
+        "1.0", null, [new("api.request.malformed", "The request body could not be parsed as a workspace hover request.")]);
+
     private static readonly WorkspaceGenerateResponse MalformedGenerateRequestResponse = new(
         "1.0", [new("api.request.malformed", "The request body could not be parsed as a workspace generate request.")], []);
 
@@ -116,18 +119,13 @@ public static class WorkspaceEndpoints
             if (request is null)
                 return Results.Json(MalformedCompletionRequestResponse, statusCode: StatusCodes.Status400BadRequest);
 
-            var diagnostics = RequestLimits.Validate(request.Workspace).ToList();
-            var document = request.Workspace.Documents.FirstOrDefault(item => item.Path == request.Path);
-            if (document is null)
-                diagnostics.Add(new("api.request.completion.path-invalid", "The completion document must exist in the submitted workspace."));
-            if (request.Line < 1 || request.Column < 1)
-                diagnostics.Add(new("api.request.completion.position-invalid", "The completion position must use positive line and column values."));
+            var diagnostics = ValidatePosition("completion", request.Workspace, request.Path, request.Line, request.Column);
             if (diagnostics.Count > 0)
                 return Results.Json(new WorkspaceCompletionResponse("1.0", [], diagnostics), statusCode: StatusCodes.Status400BadRequest);
 
             var sources = request.Workspace.Documents.Select(item => new SourceDocument(item.Path, item.Content));
             var items = RmlGrammar.Complete(sources, request.Path, request.Line, request.Column, cancellationToken)
-                .Select(item => new CompletionItemDto(item.Label, item.Kind, item.Detail, item.InsertText, item.ReplacementStartColumn)).ToArray();
+                .Select(item => new CompletionItemDto(item.Label, item.Kind, item.Detail, item.InsertText, item.ReplacementStartColumn, item.Documentation, item.Snippet)).ToArray();
             return Results.Ok(new WorkspaceCompletionResponse("1.0", items, []));
         })
         .WithName("CompleteWorkspace")
@@ -140,7 +138,42 @@ public static class WorkspaceEndpoints
         .Produces<WorkspaceCompletionResponse>(StatusCodes.Status200OK)
         .Produces<WorkspaceCompletionResponse>(StatusCodes.Status400BadRequest);
 
+        group.MapPost("/hover", async (HttpContext context, CancellationToken cancellationToken) =>
+        {
+            var request = await TryReadJsonAsync<WorkspaceHoverRequest>(context.Request, cancellationToken);
+            if (request is null)
+                return Results.Json(MalformedHoverRequestResponse, statusCode: StatusCodes.Status400BadRequest);
+
+            var diagnostics = ValidatePosition("hover", request.Workspace, request.Path, request.Line, request.Column);
+            if (diagnostics.Count > 0)
+                return Results.Json(new WorkspaceHoverResponse("1.0", null, diagnostics), statusCode: StatusCodes.Status400BadRequest);
+
+            var source = request.Workspace.Documents.First(item => item.Path == request.Path).Content;
+            var hover = RmlKeywordCatalog.At(source, request.Line, request.Column) is { } keyword
+                ? new KeywordHoverDto(keyword.Help.ToMarkdown(), keyword.StartColumn, keyword.EndColumn)
+                : null;
+            return Results.Ok(new WorkspaceHoverResponse("1.0", hover, []));
+        })
+        .WithName("HoverWorkspace")
+        .Accepts<WorkspaceHoverRequest>("application/json")
+        .WithSummary("Explain the keyword at a position in one document.")
+        .WithDescription(
+            "Line and Column are 1-based. Path must name a document present in Workspace.Documents. Hover is " +
+            "null when the position is not on a keyword. Diagnostics is non-empty only when the request itself is invalid.")
+        .Produces<WorkspaceHoverResponse>(StatusCodes.Status200OK)
+        .Produces<WorkspaceHoverResponse>(StatusCodes.Status400BadRequest);
+
         return app;
+    }
+
+    private static List<ApiDiagnostic> ValidatePosition(string feature, WorkspaceAnalyzeRequest workspace, string path, int line, int column)
+    {
+        var diagnostics = RequestLimits.Validate(workspace).ToList();
+        if (workspace.Documents.All(item => item.Path != path))
+            diagnostics.Add(new($"api.request.{feature}.path-invalid", $"The {feature} document must exist in the submitted workspace."));
+        if (line < 1 || column < 1)
+            diagnostics.Add(new($"api.request.{feature}.position-invalid", $"The {feature} position must use positive line and column values."));
+        return diagnostics;
     }
 
     /// <summary>Shared by every route's body-read step above (analyze/export/completion/generate):

@@ -66,6 +66,10 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
 
     private static readonly WorkspaceCompletionResponse SampleCompletionResponse = new("1.0", [SampleCompletionItem], []);
 
+    private static readonly WorkspaceHoverRequest SampleHoverRequest = new(SampleAnalyzeRequest, "entities/child.modeller", 5, 3);
+
+    private static readonly KeywordHoverDto SampleHover = new("**entity**: Describe a thing that the business tracks one by one.", 1, 7);
+
     private static readonly WorkspaceExportResponse SampleExportResponse = new(
         "1.0", [], [SampleDocument with { Content = SampleDocument.Content.TrimEnd('\n') + "\n# @id=child-01hx8k2z\n" }], SampleDurableIdentity);
 
@@ -152,6 +156,9 @@ public sealed class ExampleSchemaTransformer : IOpenApiSchemaTransformer
         [typeof(WorkspaceCompletionRequest)] = SampleCompletionRequest,
         [typeof(CompletionItemDto)] = SampleCompletionItem,
         [typeof(WorkspaceCompletionResponse)] = SampleCompletionResponse,
+        [typeof(WorkspaceHoverRequest)] = SampleHoverRequest,
+        [typeof(KeywordHoverDto)] = SampleHover,
+        [typeof(WorkspaceHoverResponse)] = new WorkspaceHoverResponse("1.0", SampleHover, []),
         [typeof(WorkspaceExportResponse)] = SampleExportResponse,
 
         [typeof(CreateInitiativeRequest)] = SampleCreateInitiativeRequest,

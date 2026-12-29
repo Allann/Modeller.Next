@@ -43,6 +43,8 @@ have to hardcode the issue #64 allowlist.
 `POST /v1/workspace/complete` accepts the same bounded workspace plus a document and cursor line.
 It returns statements from the parser's shared `RmlGrammar` catalog for the current block and
 semantic names from that analyzed workspace. Thus, completion and parsing use one grammar authority.
+`POST /v1/workspace/hover` accepts the same shape and returns the help for the keyword at that
+position from `RmlKeywordCatalog`, the same text that completion and the block reference pages use.
 The supported projections are Lifecycle, RuleDecision, and Structural. A Structural projection uses
 the context as its root and includes entities, fields, relationships, enumerations, and members.
 
