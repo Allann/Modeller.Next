@@ -69,7 +69,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     guidePage: '1-things',
     question: 'What do you track one by one, and what do you need to know about it?',
     explanation:
-      'Two members can have the same name, but they are two different people. Write an entity for each thing that the librarian must tell apart, and a field for each fact about it. Write an answer that comes from a fixed list as an enumeration.',
+      'Two members can have the same name, but they are two different people. Write an entity for each thing that the librarian must tell apart, and a field for each detail that the library needs. Write an answer that comes from a fixed list as an enumeration.',
     example: `entity Car
   field Colour
     type enumeration "Colour"

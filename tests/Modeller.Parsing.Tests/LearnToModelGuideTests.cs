@@ -49,9 +49,22 @@ public sealed partial class LearnToModelGuideTests
     {
         var text = await ReadPage(page);
 
-        var document = Assert.Single(SharedDocuments(text));
+        var document = Assert.Single(SharedDocuments(Assert.Single(PlaygroundLink().Matches(text))));
 
         Assert.Equal(Model(text), document);
+    }
+
+    [Fact]
+    public async Task Step_seven_starts_with_an_empty_model_that_the_sample_answer_continues()
+    {
+        var text = await ReadPage("7-your-own-model.mdx");
+
+        var (path, content) = Assert.Single(SharedDocuments(Assert.Single(EmptyModelLink().Matches(text))));
+
+        var answer = Model(text);
+        Assert.Equal(answer.Path, path);
+        Assert.StartsWith(content, answer.Content, StringComparison.Ordinal);
+        Assert.True(RmlCompiler.Compile([new(path, content)], ParseOptions.EditorLanguage1, TestContext.Current.CancellationToken).IsSuccess);
     }
 
     [Theory]
@@ -86,9 +99,8 @@ public sealed partial class LearnToModelGuideTests
     }
 
     /// <summary>Decodes a playground share link: the base64url form of a compressed JSON envelope.</summary>
-    private static IEnumerable<(string Path, string Content)> SharedDocuments(string page)
+    private static IEnumerable<(string Path, string Content)> SharedDocuments(Match link)
     {
-        var link = Assert.Single(PlaygroundLink().Matches(page));
         using var compressed = new MemoryStream(Base64Url.DecodeFromChars(link.Groups["envelope"].Value));
         using var json = new GZipStream(compressed, CompressionMode.Decompress);
         using var envelope = JsonDocument.Parse(json);
@@ -108,6 +120,9 @@ public sealed partial class LearnToModelGuideTests
     [GeneratedRegex("^```text title=\"Common mistake\"$", RegexOptions.Multiline)]
     private static partial Regex CommonMistake();
 
-    [GeneratedRegex("\\(https://modeller\\.website/playground#s=(?<envelope>[A-Za-z0-9_-]+)\\)")]
+    [GeneratedRegex("\\[Open this model in the playground\\]\\(https://modeller\\.website/playground#s=(?<envelope>[A-Za-z0-9_-]+)\\)")]
     private static partial Regex PlaygroundLink();
+
+    [GeneratedRegex("\\[Start with an empty model in the playground\\]\\(https://modeller\\.website/playground#s=(?<envelope>[A-Za-z0-9_-]+)\\)")]
+    private static partial Regex EmptyModelLink();
 }
