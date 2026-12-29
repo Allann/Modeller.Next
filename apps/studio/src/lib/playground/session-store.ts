@@ -4,9 +4,31 @@
 // workspace; the UI must say so until #73's download feature exists.
 import { EXAMPLE_ORDERING_CONFIGURATION, EXAMPLE_ORDERING_DOCUMENTS } from './example-ordering';
 import { EXAMPLE_CHILD_CARE_CONFIGURATION, EXAMPLE_CHILD_CARE_DOCUMENTS } from './example-child-care';
+import { OWN_MODEL_STEP, TUTORIAL_STEPS, startDocument } from './tutorial';
 import { EPHEMERAL_IDENTITY, type ConfigurationDto, type IdentityDto, type WorkspaceDocumentDto } from './api-client';
 
 const STORAGE_KEY = 'modeller-playground-draft-v1';
+const TUTORIAL_STEP_KEY = 'modeller-playground-tutorial-step-v1';
+
+// The tutorial is a mode of the page (`?tutorial=1`), not a draft: it has its own storage, so it never
+// replaces the reader's own work.
+export function isTutorial(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tutorial');
+}
+
+export function loadTutorialStep(): number {
+  const step = Number(window.sessionStorage.getItem(TUTORIAL_STEP_KEY));
+  return Number.isInteger(step) && step >= 0 && step < TUTORIAL_STEPS.length ? step : 0;
+}
+
+export function saveTutorialStep(step: number): void {
+  window.sessionStorage.setItem(TUTORIAL_STEP_KEY, String(step));
+}
+
+function storageKey(): string {
+  if (!isTutorial()) return STORAGE_KEY;
+  return loadTutorialStep() === OWN_MODEL_STEP ? `${STORAGE_KEY}-tutorial-own` : `${STORAGE_KEY}-tutorial-library`;
+}
 
 export interface PlaygroundDraft {
   documents: WorkspaceDocumentDto[];
@@ -18,6 +40,13 @@ export interface PlaygroundDraft {
 }
 
 function pristineDraft(): PlaygroundDraft {
+  if (isTutorial()) {
+    return {
+      documents: [startDocument(loadTutorialStep())],
+      configuration: { generationContractVersion: '1.0', logicalOutputRoot: 'generated' },
+      identity: EPHEMERAL_IDENTITY,
+    };
+  }
   const childCare = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('example') === 'child-care';
   const documents = childCare ? EXAMPLE_CHILD_CARE_DOCUMENTS : EXAMPLE_ORDERING_DOCUMENTS;
   const configuration = childCare ? EXAMPLE_CHILD_CARE_CONFIGURATION : EXAMPLE_ORDERING_CONFIGURATION;
@@ -44,7 +73,7 @@ export function loadDraft(): PlaygroundDraft {
   if (typeof window === 'undefined') return pristineDraft();
   try {
     const requestedExample = new URLSearchParams(window.location.search).get('example');
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey());
     if (!raw) return pristineDraft();
     const parsed: unknown = JSON.parse(raw);
     // An explicit example must not be hidden by an unrelated draft, but a refresh of
@@ -62,7 +91,7 @@ export function loadDraft(): PlaygroundDraft {
 
 export function saveDraft(draft: PlaygroundDraft): void {
   if (typeof window === 'undefined') return;
-  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+  window.sessionStorage.setItem(storageKey(), JSON.stringify(draft));
 }
 
 export function resetToExample(): PlaygroundDraft {

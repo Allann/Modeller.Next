@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/studio/**"
+      - "docs/guides/learn-to-model/**"
   workflow_dispatch: {}
 
 jobs:

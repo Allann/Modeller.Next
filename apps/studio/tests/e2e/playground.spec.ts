@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { unzipSync } from 'fflate';
 
 // Every scenario mocks Modeller.Api rather than hitting the live deployment —
@@ -698,5 +699,81 @@ test.describe('generation preview panel (issue #135)', () => {
     // one element.
     await expect(page.locator('.generation-preview-editor .editor.original .view-lines[role="presentation"]')).toContainText('FIRST_SUCCESSFUL_CONTENT');
     await expect(page.locator('.generation-preview-editor .editor.modified .view-lines[role="presentation"]')).toContainText('SECOND_SUCCESSFUL_CONTENT');
+  });
+});
+
+test.describe('tutorial (issue #186)', () => {
+  // The answers are the files that the page itself loads, and the analyses are a record of the real API.
+  async function mockTutorialApi(page: Page) {
+    const read = async (file: string) => JSON.parse(await readFile(path.join(__dirname, file), 'utf8'));
+    const answers = (await read('../../public/tutorial/models.json')) as { content: string }[];
+    const analyses = (await read('../fixtures/tutorial-analysis.json')) as Record<string, unknown>[];
+    await mockSupportedViews(page);
+    await mockGenerate(page);
+    await mockAnalyze(page, (body) => {
+      const response = { apiVersion: '1.0', diagnostics: [], roots: [], outline: [], hints: [], summary: [], projections: [], identity: null };
+      if (body.documents[0].content.includes('MISTAKE')) {
+        return { ...response, diagnostics: [{ code: 'rml.statement.unexpected', message: 'Not valid here.', location: { document: body.documents[0].path, line: 1, column: 1, length: 3 } }] };
+      }
+      return { ...response, ...analyses[answers.findIndex((answer) => answer.content === body.documents[0].content)] };
+    });
+  }
+
+  test('a learner can go through the seven steps', async ({ page }) => {
+    await mockTutorialApi(page);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Learn to model' }).click();
+    const tutorial = page.getByRole('region', { name: 'Tutorial' });
+
+    for (const step of [1, 2, 3, 4, 5, 6, 7]) {
+      await expect(tutorial).toContainText(`Step ${step} of 7`);
+      await expect(tutorial.getByRole('img', { name: 'Not done' }).first()).toBeVisible();
+      if (step < 7) await expect(tutorial.getByRole('button', { name: 'Next step' })).toBeDisabled();
+      await tutorial.getByRole('button', { name: 'Show the answer' }).click();
+      await expect(tutorial.getByRole('img', { name: 'Not done' })).toHaveCount(0);
+      if (step < 7) await tutorial.getByRole('button', { name: 'Next step' }).click();
+    }
+
+    await expect(tutorial).toContainText('You finished the seven steps.');
+    await tutorial.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.getByText('library.modeller', { exact: true }).first()).toBeVisible();
+    await expect(tutorial).toContainText('This step is complete.');
+  });
+
+  test('a mistake blocks the next step, and the learner gets their own model back after the answer', async ({ page }) => {
+    await mockTutorialApi(page);
+    await page.goto('/?tutorial=1');
+    const tutorial = page.getByRole('region', { name: 'Tutorial' });
+    const code = page.locator('.editor-container .view-lines');
+
+    await code.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('MISTAKE');
+    await expect(tutorial).toContainText('The model has a problem.');
+
+    await tutorial.getByRole('button', { name: 'Show the answer' }).click();
+    await expect(tutorial).toContainText('This step is complete.');
+    await expect(code).not.toContainText('MISTAKE');
+
+    await tutorial.getByRole('button', { name: 'Go back to my model' }).click();
+    await expect(code).toContainText('MISTAKE');
+    await expect(tutorial.getByRole('button', { name: 'Next step' })).toBeDisabled();
+  });
+
+  test('a refresh keeps the step, and leaving the tutorial gives the reader their own draft', async ({ page }) => {
+    await mockTutorialApi(page);
+    await page.goto('/?tutorial=1');
+    const tutorial = page.getByRole('region', { name: 'Tutorial' });
+    await tutorial.getByRole('button', { name: 'Show the answer' }).click();
+    await tutorial.getByRole('button', { name: 'Next step' }).click();
+    await expect(tutorial).toContainText('Step 2 of 7');
+
+    await page.reload();
+    await expect(tutorial).toContainText('Step 2 of 7');
+    await expect(page.locator('.editor-container .view-lines')).toContainText('entity Member');
+
+    await page.getByRole('link', { name: 'Leave the tutorial' }).click();
+    await expect(tutorial).toHaveCount(0);
+    await expect(page.getByText('order.modeller', { exact: true })).toBeVisible();
   });
 });
